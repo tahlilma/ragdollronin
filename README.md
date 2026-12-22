@@ -88,6 +88,8 @@ Both have free plans.
    Leave every setting at its default (`vercel.json` has them) and click Deploy.
    Every later `git push` redeploys automatically.
 
+Pick your samurai, a man or a woman, on the title screen: it changes the look and the voice, nothing else. Falling off the edge is no way to heal in a duel. If someone wounded you in this life, the kill is theirs; if nobody did, you come back with the wounds and the cracked blade you fell with.
+
 Send friends the Vercel link. Leave the room box empty to fight in the public duel, or type the same room code to fight privately.
 
 ## How the netcode keeps lag down

@@ -32,6 +32,8 @@ h2 { font: 800 30px/1.2 var(--min); letter-spacing: 0.14em; margin: 8px 0 14px; 
 .tag { margin: 0 0 22px; color: var(--dim); font-size: 15px; }
 .menu { display: grid; grid-template-columns: repeat(2, max-content); gap: 8px; margin-top: 16px; }
 .menu button { margin: 0; min-width: 156px; }
+.who { display: flex; gap: 8px; align-items: center; margin-top: 18px; } .who button { margin: 0; padding: 0; min-width: 0; width: 78px; height: 90px; overflow: hidden; background: none; border: 2px solid rgba(255, 255, 255, 0.22); border-radius: 4px; box-shadow: none; opacity: 0.62; transition: opacity 0.15s, border-color 0.15s; } .who button:hover { opacity: 1; } .who button.on { opacity: 1; border-color: var(--red); }
+.who img { display: block; width: 100%; height: 100%; object-fit: cover; } .who p { margin: 0 0 0 8px; font: 800 15px var(--min); } .who small { display: block; margin-top: 3px; font: 700 12px var(--sans); color: var(--dim); }
 .cols { display: flex; flex-direction: column; gap: 14px; }
 .stages { display: grid; gap: 7px; }
 .act { display: grid; grid-template-columns: 62px 112px 1fr 1fr; gap: 8px; align-items: center; }

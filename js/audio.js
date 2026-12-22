@@ -121,7 +121,7 @@ export const Sound = (() => {
   }
   // ---------- voices: one mouth each. A new cry replaces the last; losing the head ends it mid-scream ----------
   function voice(who, kind, p, o = {}) {
-    if (!ac || !bank[kind]) return; hush(who, 0.03); if (near(p).d > 45) return; const n = spot(p), h = play(kind, o.vol || 0.8, { rate: (who.vRate || 1) * (o.rate || 1), vary: 0.04, delay: o.delay, to: n.g, rev: o.rev === undefined ? 0.07 : o.rev }); if (h && h.s) { who.vo = h; h.kind = kind; h.s.addEventListener('ended', () => { if (who.vo === h) who.vo = null; n.pan.disconnect(); }); }
+    if (who.fem && bank['f_' + kind]) kind = 'f_' + kind; if (!ac || !bank[kind]) return; hush(who, 0.03); if (near(p).d > 45) return; const n = spot(p), h = play(kind, o.vol || 0.8, { rate: (who.vRate || 1) * (o.rate || 1), vary: 0.04, delay: o.delay, to: n.g, rev: o.rev === undefined ? 0.07 : o.rev }); if (h && h.s) { who.vo = h; h.kind = kind; h.s.addEventListener('ended', () => { if (who.vo === h) who.vo = null; n.pan.disconnect(); }); }
   }
   function hush(who, t = 0.015) { const h = who.vo; if (!h || !ac) return; who.vo = null; try { h.g.gain.setTargetAtTime(0, ac.currentTime, t); h.s.stop(ac.currentTime + t * 6 + 0.01); } catch (e) { /* had already finished */ } }
   // ---------- open wounds: a loop that follows the wound for as long as it runs ----------
@@ -138,7 +138,9 @@ export const Sound = (() => {
     if (!ac) return; const set = (k, v, ...a) => { if (v || beds[k]) bed(k, ...a).g.gain.setTargetAtTime(v || 0, ac.currentTime, 0.5); };
     set('wind', (o.wind || 0) * 0.1, 'bandpass', 380, 0.7, 0.11); const m = 1 - 0.8 * (o.roof || 0); set('rain', (o.rain || 0) * 0.07 * m, 'highpass', 2600, 0.4); set('rain2', (o.rain || 0) * (0.09 + 0.05 * (o.roof || 0)), 'lowpass', 700, 0.4); set('fire', (o.fire || 0) * 0.16, 'lowpass', 460, 0.6, 0.9);
   }
+  const mine = (k) => (api.fem && bank['f_' + k] ? 'f_' + k : k); // your own voice
   const api = {
+    fem: false,
     init, makeIR, at, ambience, voice, hush, gush, play, loadPack, duck,
     get ready() { return !!bank.gush; },
     listen(p, yaw) { ear.x = p.x; ear.y = p.y; ear.z = p.z; ear.rx = Math.cos(yaw); ear.rz = -Math.sin(yaw); },
@@ -238,8 +240,8 @@ export const Sound = (() => {
     tink() { if (!ok('tink', 40)) return; play('metaldrop', 0.3, { rate: 1.5, hp: 1200 }); tone(3200, 0.18, { vol: 0.06, rev: 0.2 }); },
     slash(d = 1) { api.flesh(d); },
     // you, being cut open
-    hurt(d = 1) { play(d >= 2 || Math.random() < 0.6 ? 'agony' : 'hurt', 0.95, { rate: 0.96, vary: 0.05, delay: 0.03 }) || tone(320, 0.32, { f2: 80, type: 'sawtooth', vol: 0.18, lp: 1400 }); play('drip', 0.3, { delay: 0.4 }); play('drip', 0.3, { delay: 0.75 }); api.daze(0.5 + 0.3 * d); duck(0.45, 0.4); },
-    effort(v = 1) { if (ok('effort', 500)) play('effort', 0.3 * v, { rate: 0.95, vary: 0.05 }); },
+    hurt(d = 1) { play(mine(d >= 2 || (!api.fem && Math.random() < 0.6) ? 'agony' : 'hurt'), 0.95, { rate: 0.96, vary: 0.05, delay: 0.03 }) || tone(320, 0.32, { f2: 80, type: 'sawtooth', vol: 0.18, lp: 1400 }); play('drip', 0.3, { delay: 0.4 }); play('drip', 0.3, { delay: 0.75 }); api.daze(0.5 + 0.3 * d); duck(0.45, 0.4); },
+    effort(v = 1) { if (ok('effort', 500)) play(mine('effort'), 0.3 * v, { rate: 0.95, vary: 0.05 }); },
     jump() { if (!ok('jump', 40)) return; play('cloth', 0.3, { dur: 0.24, rate: 1.2 }); play('step', 0.22); },
     djump() { play('cloth', 0.3, { dur: 0.2, rate: 1.3 }); play('whoosh', 0.22, { rate: 1.2 }) || noise(0.12, { f: 1500, f2: 3500, vol: 0.08 }); },
     dash() { if (!ok('dash', 50)) return; play('heavywhoosh', 0.42, { rate: 1.2 }) || noise(0.2, { f: 500, f2: 2600, q: 1.2, vol: 0.3 }); play('cloth', 0.28, { dur: 0.25 }); play('dirt', 0.22, { rate: 1.2 }); },
@@ -273,7 +275,7 @@ export const Sound = (() => {
     fox() { if (!ok('fox', 70)) return; tone(520, 0.3, { f2: 1300, vol: 0.06 }); tone(780, 0.3, { f2: 1950, vol: 0.03, type: 'triangle' }); },
     poof() { if (!ok('poof', 60)) return; noise(0.35, { ft: 'lowpass', f: 2400, f2: 200, vol: 0.25 }); play('cloth', 0.2, { dur: 0.3 }); },
     wind() { noise(2.2, { f: 280, f2: 700, q: 0.7, vol: 0.35, a: 0.35 }); },
-    pdeath() { play('dying', 1.35, { rate: 0.92, rev: 0.2, delay: 0.06 }); play('gurgle', 1, { delay: 0.9, rate: 0.88 }); play('spray', 0.5, { delay: 0.03 }); play('body', 0.6, { delay: 0.7 }); [110, 165, 220.5].forEach((f, i) => tone(f, 2.8, { vol: 0.14 / (i + 1), a: 0.01, rev: 0.4 })); duck(0.15, 1.6); },
+    pdeath() { play(mine('dying'), 1.35, { rate: 0.92, rev: 0.2, delay: 0.06 }); play('gurgle', 1, { delay: 0.9, rate: 0.88 }); play('spray', 0.5, { delay: 0.03 }); play('body', 0.6, { delay: 0.7 }); [110, 165, 220.5].forEach((f, i) => tone(f, 2.8, { vol: 0.14 / (i + 1), a: 0.01, rev: 0.4 })); duck(0.15, 1.6); },
     heal() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.5, { vol: 0.07, delay: i * 0.07, type: 'triangle', rev: 0.4 })); },
     gate() { play('wood', 0.6, { rate: 0.6 }); tone(70, 0.6, { f2: 40, vol: 0.4 }); noise(0.4, { ft: 'lowpass', f: 300, vol: 0.4 }); },
     // ---------- what buildings say ----------

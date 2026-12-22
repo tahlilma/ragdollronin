@@ -25,12 +25,12 @@ export function encode(s) {
   d.setInt8(27, s.hp); d.setUint16(28, s.fl); d.setUint8(30, s.ak); d.setUint16(31, s.n & 65535);
   d.setInt16(33, i16((s.at || 0) * 1000)); d.setInt16(35, i16(wrap(s.ar || 0) * 10000));
   d.setUint8(37, Math.round(Math.max(0, Math.min(1, s.ic || 0)) * 200)); d.setUint8(38, s.fi ? 1 : 0); d.setUint8(39, s.bk || 0);
-  d.setUint8(40, Math.max(0, CUTS.indexOf(s.cm || ''))); d.setUint16(41, Math.min(65535, s.pg || 0)); d.setUint32(43, 0); d.setUint16(47, 0);
+  d.setUint8(40, Math.max(0, CUTS.indexOf(s.cm || ''))); d.setUint16(41, Math.min(65535, s.pg || 0)); d.setUint8(43, s.bd ? 1 : 0); // 44 to 48: room to grow
   return b;
 }
 export function decode(b) {
   if (b.byteLength !== SIZE) return null; const d = new DataView(b);
-  const s = { ts: d.getUint32(1) / 10, p: [], v: [], yw: d.getInt16(23) / 10000, pt: d.getInt16(25) / 10000, hp: d.getInt8(27), fl: d.getUint16(28), ak: d.getUint8(30), n: d.getUint16(31), at: d.getInt16(33) / 1000, ar: d.getInt16(35) / 10000, ic: d.getUint8(37) / 200, fi: d.getUint8(38), bk: d.getUint8(39), cm: CUTS[d.getUint8(40)] || '', pg: d.getUint16(41) };
+  const s = { ts: d.getUint32(1) / 10, p: [], v: [], yw: d.getInt16(23) / 10000, pt: d.getInt16(25) / 10000, hp: d.getInt8(27), fl: d.getUint16(28), ak: d.getUint8(30), n: d.getUint16(31), at: d.getInt16(33) / 1000, ar: d.getInt16(35) / 10000, ic: d.getUint8(37) / 200, fi: d.getUint8(38), bk: d.getUint8(39), cm: CUTS[d.getUint8(40)] || '', pg: d.getUint16(41), bd: d.getUint8(43) };
   for (let i = 0; i < 3; i++) { s.p.push(d.getFloat32(5 + i * 4)); s.v.push(d.getInt16(17 + i * 2) / 100); }
   return check(s);
 }
@@ -38,7 +38,7 @@ export function decode(b) {
 export function check(s) {
   if (!s || !Array.isArray(s.p) || !Array.isArray(s.v) || s.p.length !== 3 || s.v.length !== 3 || !finite(s.ts, s.yw, ...s.p, ...s.v)) return null;
   for (let i = 0; i < 3; i++) { if (Math.abs(s.p[i]) > 2000) return null; s.v[i] = Math.max(-60, Math.min(60, s.v[i])); }
-  s.hp = Math.max(0, Math.min(9, s.hp | 0)); s.fl |= 0; s.ak |= 0; s.n = (s.n | 0) & 65535; s.pt = +s.pt || 0; s.at = +s.at || 0; s.ar = +s.ar || 0; s.ic = +s.ic || 0; s.bk |= 0; s.pg = +s.pg || 0;
+  s.hp = Math.max(0, Math.min(9, s.hp | 0)); s.fl |= 0; s.ak |= 0; s.n = (s.n | 0) & 65535; s.pt = +s.pt || 0; s.at = +s.at || 0; s.ar = +s.ar || 0; s.ic = +s.ic || 0; s.bk |= 0; s.pg = +s.pg || 0; s.bd = s.bd === 1 ? 1 : 0;
   if (!CUTS.includes(s.cm)) s.cm = '';
   return s;
 }

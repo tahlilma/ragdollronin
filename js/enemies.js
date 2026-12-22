@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { TAU, clamp, lerp, rand, pick, smooth, damp, angDiff, easeOut, yawOf, Settings } from './util.js';
 import { Gfx } from './gfx.js';
-import { Figure, STYLES } from './figure.js';
+import { Figure, STYLES, warmLook } from './figure.js';
 import { FX, Trail } from './fx.js';
 import { Sound } from './audio.js';
 import { G } from './state.js';
@@ -28,13 +28,17 @@ export const KINDS = {
   archer: { name: 'an archer', hp: 2, speed: 4.2, weapon: 'bow', wlen: 1, cracks: 9, hold: 13, atks: [{ shoveK: true, wind: 0.45, act: 0.14, rec: 0.5, range: 1.35, start: 1.7, lunge: 3 }] },
 };
 
+// Nearly half of every army are women. They fight exactly like the men: only the look, the voice and the name differ
+const WOMEN = 0.45, NAMES = { spear: 'a spearwoman', ninja: 'a kunoichi' };
+export function lookOf(key, fem) { const id = fem && key + 'F' in STYLES ? key + 'F' : key, own = G.world.t.troops && G.world.t.troops[key]; /* some chapters dress their soldiers to stand out from the ground */ return { style: own ? Object.assign({}, STYLES[id], own) : STYLES[id], gkey: own ? id + '@' + G.world.def.theme : id }; }
+export function warmTroops() { for (const key in KINDS) for (const fem of [false, true]) { const L = lookOf(key, fem); warmLook(L.gkey, L.style); } for (const k of ['player', 'playerF']) warmLook(k, STYLES[k]); } // cut every costume before the fight, not during it
 export class Foe {
   constructor(key, x, z, yaw, o = {}) {
     const T = o.T || KINDS[key]; this.T = T; this.kind = key; this.name = T.name; this.s = T.s || 1; this.hp = this.maxHp = o.hp || T.hp; this.r = 0.36 * this.s * (T.wide || 1); this.h = 1.8 * this.s; this.speed = T.speed; this.combo = o.combo || 1; this.volley = o.volley || 1; this.cracksMax = T.cracks; this.cracks = 0; this.broken = false; this.wlen = T.wlen; this.tempo = o.tempo || 1;
     const y = G.world.groundAt(x, z, Math.max(G.world.baseY(x, z), G.world.height(x, z)) + 2.2); this.body = { pos: new V3(x, y + (o.drop || 0), z), vel: new V3(), r: this.r, h: this.h, grounded: !o.drop, landV: 0 }; this.pos = this.body.pos; this.vel = this.body.vel; this.yaw = yaw; this.want = new V3(); this.home = this.pos.clone();
-    const own = G.world.t.troops && G.world.t.troops[key]; // some chapters dress their soldiers to stand out from the ground
-    this.fig = new Figure(key, { s: this.s, weapon: T.weapon, wlen: T.wlen, rim: T.rim, ...(own ? { style: Object.assign({}, STYLES[key], own), gkey: key + '@' + G.world.def.theme } : {}) }).addTo(Gfx.scene); if (T.weapon && T.weapon !== 'bow') { this.trail = new Trail(T.trailCol || '#ffe0d0', 0.12, 30); Gfx.scene.add(this.trail.mesh); }
-    this.dead = false; this.remove = false; this.state = 'idle'; this.st = 0; this.ps = { k: 'idle' }; this.o = {}; this.flash = 0; this.stag = 0; this.execT = 0; this.bleedT = 0; this.knock = 0; this.cool = rand(0.3, 1.1); this.pressure = 0; this.aware = !!o.aware; this.dir = Math.random() < 0.5 ? 1 : -1; this.t = 0; this.wr = 14; this.epoch = 0; this.shoveT = -9; this.tellK = 0; this.grav = 1; this.vRate = (T.voice || { heavy: 0.8, ninja: 1.07, spear: 0.97, archer: 1.04 }[key] || 0.95) * (T.title ? 1 : rand(0.93, 1.07)); this.maimed = false; this.fearT = 0; this.lurk = !!o.lurk; this.sleep = !!o.sleep; this.phantom = !!o.phantom; this.wallT = rand(0, 0.25); this.walled = false; if (this.phantom) { this.hp = this.maxHp = 1; this.noSever = true; }
+    this.fem = !!T.woman || (o.fem === undefined ? key + 'F' in STYLES && Math.random() < WOMEN : !!o.fem); if (this.fem && NAMES[key]) this.name = NAMES[key];
+    this.fig = new Figure(key, { s: this.s, weapon: T.weapon, wlen: T.wlen, rim: T.rim, ...lookOf(key, this.fem) }).addTo(Gfx.scene); if (T.weapon && T.weapon !== 'bow') { this.trail = new Trail(T.trailCol || '#ffe0d0', 0.12, 30); Gfx.scene.add(this.trail.mesh); }
+    this.dead = false; this.remove = false; this.state = 'idle'; this.st = 0; this.ps = { k: 'idle' }; this.o = {}; this.flash = 0; this.stag = 0; this.execT = 0; this.bleedT = 0; this.knock = 0; this.cool = rand(0.3, 1.1); this.pressure = 0; this.aware = !!o.aware; this.dir = Math.random() < 0.5 ? 1 : -1; this.t = 0; this.wr = 14; this.epoch = 0; this.shoveT = -9; this.tellK = 0; this.grav = 1; this.vRate = (T.voice || (this.fem ? { heavy: 0.88, ninja: 1.04 } : { heavy: 0.8, ninja: 1.07, spear: 0.97, archer: 1.04 })[key] || (this.fem ? 0.98 : 0.95)) * (T.title ? 1 : rand(0.93, 1.07)); this.maimed = false; this.fearT = 0; this.lurk = !!o.lurk; this.sleep = !!o.sleep; this.phantom = !!o.phantom; this.wallT = rand(0, 0.25); this.walled = false; if (this.phantom) { this.hp = this.maxHp = 1; this.noSever = true; }
     this.go(this.brain()); this.pose(0.016); this.fig.snapWeapon(); this.pose(0.016);
   }
   dispose() { G.attackers.delete(this); this.fig.dispose(); if (this.trail) this.trail.dispose(); }
@@ -55,7 +59,7 @@ export class Foe {
     if (!this.boss && this.knock > 0) for (const hz of G.world.hazards) { const dx = this.pos.x - hz.x, dz = this.pos.z - hz.z, c = Math.cos(hz.h), s = Math.sin(hz.h); if (Math.abs(dx * c - dz * s) < hz.w && Math.abs(dx * s + dz * c) < hz.d && this.pos.y < G.world.height(this.pos.x, this.pos.z) + 0.5) { FX.text(a_.set(this.pos.x, this.pos.y + 2, this.pos.z), 'SKEWERED', '#ff6a4a', 26, { font: 'mincho' }); this.hp = 0; this.die({ dmg: 3, dir: new V3(0, 1, 0), p: this.pos.clone().setY(this.pos.y + 0.8), away: new V3(), rho: 0, from: G.player, kind: 'spikes' }); return; } }
   }
   fell() { this.dead = this.remove = true; G.attackers.delete(this); if (G.world.burny && this.pos.y > G.world.baseY(this.pos.x, this.pos.z) - 13) { for (let i = 0; i < 22; i++) FX.flame(this.pos.x + rand(-0.7, 0.7), this.pos.y + rand(0, 1.8), this.pos.z + rand(-0.7, 0.7), rand(1, 1.8)); Sound.at(this.pos, 'sizzle', 1.2); } if (this.t - this.shoveT < 5 || this.t - (this.hitT || -9) < 5) { FX.text(null, 'RING OUT', '#ffd76a', 26, { font: 'mincho', y: 0.14 }); G.player.onKill(this); Sound.riposte(); } else G.kills++; this.voice('scream', { vol: 0.9, rev: 0.3 }); }
-  voice(kind, o) { if (this.T.woman) kind = 'woman'; else if (this.T.beast) kind = 'beast'; Sound.voice(this, kind, a_.set(this.pos.x, this.pos.y + this.h * 0.9, this.pos.z), o); }
+  voice(kind, o) { if (this.T.beast) kind = 'beast'; Sound.voice(this, kind, a_.set(this.pos.x, this.pos.y + this.h * 0.9, this.pos.z), o); }
 
   // ---------- senses and steps ----------
   get P() { return G.player; }
@@ -270,7 +274,7 @@ export function updateCorpses(dt) {
     if (R.fly) { const F = R.fly; F.t -= dt; for (const f of G.foes) if (!f.dead && !f.boss && Math.hypot(f.pos.x - F.q.p.x, f.pos.z - F.q.p.z) < f.r + 0.3 && F.q.p.y > f.pos.y && F.q.p.y < f.pos.y + f.h + 0.2) { f.aware = true; Sound.at(f.pos, 'kick'); FX.blood(F.q.p, 22, F.q.v.clone().normalize(), 4); FX.text(F.q.p, F.head ? 'HEADSHOT' : 'SLAP', '#ffd76a', 24, { font: 'mincho' }); f.fig.hitP -= 0.5; f.go(f.stagger(f.T.poise ? 0.45 : 0.95)); F.q.v.multiplyScalar(-0.25); F.t = 0; break; } if (F.t <= 0) R.fly = null; }
     // walking through what is left of someone moves it
     if (P && !P.dead && c.t > 0.6 && (P.vel.x || P.vel.z)) for (const q of R.pieces) if (q.a && (q.lump || c.limb)) { const dx = q.a.p.x - P.pos.x, dz = q.a.p.z - P.pos.z; if (dx * dx + dz * dz < 0.13 && Math.abs(q.a.p.y - P.pos.y) < 0.6) { q.a.v.x += P.vel.x * 0.35; q.a.v.z += P.vel.z * 0.35; q.a.v.y += 0.4; R.still = 0; } }
-    if (c.t > 32 || c.out) { c.fade = (c.fade || 0) + dt * 0.7; c.fig.mat.u.uFade.value = c.fade; R.fade(c.fade); if (c.fade >= 1) { c.gone = true; c.fig.dispose(); } }
+    if (c.t > 32 || c.out) { c.fade = (c.fade || 0) + dt * 0.7; c.fig.mat.u.uFade.value = c.fade; R.fade(c.fade); if (c.fig.sway) c.fig.sway(dt, G.world, Math.min(1, c.fade)); if (c.fade >= 1) { c.gone = true; c.fig.dispose(); } }
   }
   for (const [lim, sel] of [[9, (c) => !c.limb], [6, (c) => c.limb]]) { const l = G.corpses.filter((c) => !c.out && !c.keep && sel(c)); for (let i = 0; i < l.length - lim; i++) l[i].out = true; } if (G.corpses.some((c) => c.gone)) G.corpses = G.corpses.filter((c) => !c.gone);
 }

@@ -25,16 +25,21 @@ const COMBO = [PI + 0.62, -0.3, -PI / 2 - 0.08];
 // ---------- what you see of yourself ----------
 const vmCache = {};
 const vmGeo = (k, f) => vmCache[k] || (vmCache[k] = (() => { const b = new GB(); f(b); return b.build(); })());
-function handGeo(e) { // a gloved fist closed round the grip; the grip runs along Y
-  return vmGeo('hand' + e, (b) => {
-    const skin = '#c9a07c', glove = '#2a3042', cord = '#b8323a';
+function handGeo(e, fem) { // a gloved fist closed round the grip; the grip runs along Y
+  return vmGeo((fem ? 'handF' : 'hand') + e, (b) => {
+    const skin = fem ? '#dcae8a' : '#c9a07c', glove = '#2a3042', cord = '#b8323a'; if (fem) b.at(m_.makeScale(0.9, 0.96, 0.9));
     b.mat(glove, 0.72).box(0.032, 0.084, 0.07, e * 0.031, 0, 0.012, 0, e * 0.12, 0, 0.012).box(0.05, 0.08, 0.026, e * 0.012, 0, 0.036, 0, 0, 0, 0.011);
     for (let i = 0; i < 4; i++) { const y = 0.033 - i * 0.0218, r = 0.0268 - (i === 3 ? 0.002 : 0); for (let k = 0; k < 7; k++) { const a0 = 0.5 - k * 0.52, a1 = 0.5 - (k + 1) * 0.52, f = (a) => [e * Math.cos(a) * r, y - (k > 3 ? 0.001 : 0), Math.sin(a) * r - 0.002]; b.mat(k < 2 ? glove : skin, k < 2 ? 0.72 : 0.55).rod(f(a0), f(a1), 0.0112 - k * 0.0003, 0.0111 - k * 0.0003, 8); if (k > 0) b.sph(0.0114, ...f(a0), 1, 1, 1, 0, 0, 0, 8); } }
     b.mat(skin, 0.55).rod([e * 0.022, 0.03, 0.03], [e * -0.012, 0.047, 0.026], 0.0125, 0.0115, 8).rod([e * -0.012, 0.047, 0.026], [e * -0.03, 0.043, 0.004], 0.0115, 0.0095, 8).sph(0.0118, e * -0.012, 0.047, 0.026, 1, 1, 1, 0, 0, 0, 8).sph(0.0096, e * -0.03, 0.043, 0.004, 1, 1, 1, 0, 0, 0, 8);
-    b.mat(glove, 0.72).rod([e * 0.03, -0.004, 0.03], [e * 0.052, -0.02, 0.07], 0.027, 0.03, 10).mat(cord, 0.8).tor(0.0305, 0.0045, TAU, e * 0.047, -0.016, 0.062, 0.5, e * 0.5, 0);
+    if (fem) b.mat(glove, 0.72).rod([e * 0.03, -0.004, 0.03], [e * 0.058, -0.022, 0.082], 0.024, 0.021, 14); else b.mat(glove, 0.72).rod([e * 0.03, -0.004, 0.03], [e * 0.052, -0.02, 0.07], 0.027, 0.03, 10).mat(cord, 0.8).tor(0.0305, 0.0045, TAU, e * 0.047, -0.016, 0.062, 0.5, e * 0.5, 0);
   });
 }
-function armGeo(e) { // forearm, hanging down -Y from the elbow: armoured sleeve and cloth
+function armGeo(e, fem) { // forearm, hanging down -Y from the elbow: armoured sleeve and cloth
+  if (fem) return vmGeo('armF' + e, (b) => { // the sleeves are tied back: a bare arm and a laced guard
+    b.mat('#dcae8a', 0.52).lathe([[0.03, -0.33], [0.036, -0.27], [0.045, -0.16], [0.054, -0.07], [0.053, 0.0], [0.05, 0.05]], 0, 0, 0, 1, 1.08, 0, 0, 0, 24);
+    b.mat('#2a3042', 0.8).lathe([[0.0, -0.349], [0.031, -0.348], [0.036, -0.342], [0.042, -0.27], [0.05, -0.155], [0.049, -0.15]], 0, 0, 0, 1, 1.08, 0, 0, 0, 24).mat('#2a2f3e', 0.34, 0.7); for (let i = 0; i < 5; i++) { const a = -1 + i * 0.5; b.box(0.02, 0.15, 0.007, Math.sin(a) * 0.047, -0.238, -Math.cos(a) * 0.05, 0.06, -a, 0, 0.003); }
+    b.mat('#c3262f', 0.8).tor(0.051, 0.005, TAU, 0, -0.158, 0, PI / 2, 0, 0, 1, 1.08).tor(0.0405, 0.005, TAU, 0, -0.318, 0, PI / 2, 0, 0, 1, 1.08).mat('#d9a843', 0.3, 1).sph(0.0065, 0, -0.158, -0.058, 1, 1, 1, 0, 0, 0, 8);
+  });
   return vmGeo('arm' + e, (b) => {
     b.mat('#d6cfbd', 0.92).lathe([[0.034, -0.33], [0.045, -0.29], [0.052, -0.18], [0.06, -0.06], [0.07, 0.04]], 0, 0, 0).lathe([[0.084, -0.17], [0.079, -0.07], [0.074, 0.06]], 0, 0, 0.008, 0.9, 1.15).lathe([[0.068, 0.03], [0.074, -0.07], [0.08, -0.168]], 0, 0, 0.008, 0.9, 1.15);
     b.mat('#2a2f3e', 0.34, 0.7); for (let i = 0; i < 6; i++) { const a = -1.15 + i * 0.46; b.box(0.021, 0.15, 0.007, Math.sin(a) * 0.05, -0.252, -Math.cos(a) * 0.05, 0.06, -a, 0, 0.003); }
@@ -52,7 +57,7 @@ class ViewModel {
   constructor(style) {
     this.root = new THREE.Group(); Gfx.camera.add(this.root); this.mat = uber({ vm: true, rim: 0.55, detail: 7, bump: 0.0006, tone: 0.35 }); this.steel = uber({ vm: true, rim: 0.8, detail: 5, bump: 0.0001, tone: 0.1, env: 1.7 });
     const mk = (g, m) => { const q = new THREE.Mesh(g, m); q.matrixAutoUpdate = false; q.frustumCulled = false; q.receiveShadow = true; this.root.add(q); return q; };
-    this.style = style; this.blade = mk(this.bladeGeo(0.76), this.steel); this.haR = mk(handGeo(1), this.mat); this.haL = mk(handGeo(-1), this.mat); this.arR = mk(armGeo(1), this.mat); this.arL = mk(armGeo(-1), this.mat); this.len = 0.76;
+    this.style = style; this.blade = mk(this.bladeGeo(0.76), this.steel); this.haR = mk(handGeo(1, style.fem), this.mat); this.haL = mk(handGeo(-1, style.fem), this.mat); this.arR = mk(armGeo(1, style.fem), this.mat); this.arL = mk(armGeo(-1, style.fem), this.mat); this.len = 0.76;
     this.legs = null; this.trail = new Trail('#d8f2ff', 0.1, 26, true); this.root.add(this.trail.mesh);
     this.p = new V3(0.2, -0.6, -0.4); this.q = new Qt(); this.tp = new V3(); this.tq = new Qt(); this.pos = new Spring(150, 17); this.sx = new Spring(140, 15); this.sy = new Spring(140, 15); this.rz = new Spring(170, 15); this.rx = new Spring(170, 15); this.lo = 0; this.kickK = 0;
   }
@@ -89,14 +94,14 @@ class ViewModel {
 }
 
 export class Player {
-  constructor(x, z, yaw = 0, style = STYLES.player, gkey = 'player') {
+  constructor(x, z, yaw = 0, style = STYLES[Settings.body === 'f' ? 'playerF' : 'player'], gkey = style.fem ? 'playerF' : 'player') {
     const w = G.world; this.body = { pos: new V3(x, w.groundAt(x, z) + 0.02, z), vel: new V3(), r: 0.34, h: 1.72, grounded: true, wall: 0, wallN: new V3(), landV: 0 }; this.pos = this.body.pos; this.vel = this.body.vel;
     this.m = Object.assign({}, MOD, G.mods); this.skew = null; this.drunk = 0; this.yaw = yaw; this.pitch = 0; this.r = 0.34; this.h = 1.72; this.maxHp = this.hp = 5 + this.m.hp; this.ki = 100; this.kiT = 0; this.winded = 0; this.time = 0; this.dead = false; this.deadT = 0; this.invuln = 0; this.stun = 0; this.down = 0; this.coy = 0; this.air2 = true; this.airDash = true; this.dashT = 0; this.dashI = 0; this.dashCD = 0; this.dashDir = new V3();
     this.act = null; this.combo = 0; this.comboT = 0; this.buf = null; this.iaiCD = 0; this.kickCD = 0; this.blocking = false; this.blockAt = -9; this.lastTap = -9; this.window = PARRY; this.recoil = 0; this.riposte = 0; this.lust = 0; this.lustT = 0; this.frenzyT = 0; this.frenzyHeal = false; this.cracks = 0; this.broken = false; this.plant = null; this.combat = 0; this.stepD = 0; this.phase = 0; this.runK = 0; this.flick = [0, 0]; this.windV = new V3(); this.tauntT = 0; this.hurtDir = []; this.beat = 0; this.gore = 0; this.shoes = 0; this.foot = 0;
     this.cp = new Spring(170, 17); this.cy = new Spring(170, 17); this.cr = new Spring(150, 15); this.cd = new Spring(210, 20); this.fv = new Spring(200, 22); this.trauma = 0; this.eye = new V3(); this.look = new V3(0, 0, -1); this.fwd = new V3(0, 0, -1); this.leanA = 0; this.eyeH = EYE;
-    this.style = style; this.vm = new ViewModel(style);
+    this.style = style; this.fem = Sound.fem = !!style.fem; this.bledBy = 0; this.vm = new ViewModel(style);
     // your own body: seen only as a shadow, until you die
-    this.fig = new Figure('player', { style, gkey, weapon: 'katana', wlen: 0.76 }).addTo(Gfx.scene); this.fig.mat.colorWrite = false; this.fig.mat.depthWrite = false; if (this.fig.scarfMesh) this.fig.scarfMesh.visible = false; this.vm.addLeg(this.fig);
+    this.fig = new Figure('player', { style, gkey, weapon: 'katana', wlen: 0.76 }).addTo(Gfx.scene); this.fig.mat.colorWrite = false; this.fig.mat.depthWrite = false; this.fig.showStrands(false); this.vm.addLeg(this.fig);
     this.vm.aim([0.2, -0.6, -0.4], [-0.2, 0.86, -0.46], [-0.1, -0.45, -0.89]); this.updateLook(); this.updateBody(0.016); this.updateCamera(0.016);
   }
   dispose() { this.vm.dispose(); this.fig.dispose(); }
@@ -357,17 +362,21 @@ export class Player {
   // your own swing or guard was beaten by another player's perfect parry
   getParried(p, perfect) { this.act = null; this.stun = perfect ? 0.85 : 0.45; this.recoil = 0.4; this.combo = 0; this.vm.pos.kick(8); this.vm.rz.kick(10); this.cr.kick(4); G.shake(0.6); FX.parryBurst(p, 0.9); Sound.parry(); FX.text(null, 'PARRIED', '#ff9a80', 26, { font: 'mincho', y: 0.18 }); if (perfect) { this.cracks++; if (this.cracks >= 3 && !this.broken) { this.broken = true; this.vm.setLen(0.4); this.fig.setWeapon('katana', 0.4); Sound.shatter(); FX.chunks(p, 12, '#dfe8ea', null, 0.06, 5, true); FX.text(null, 'YOUR BLADE SHATTERS', '#ff7060', 22, { y: 0.26 }); } else Sound.crack(); } }
   hurt(dmg, s = {}) {
-    if (this.dead || this.invuln > 0) return false; if (this.skew) this.slideOff(false); if (this.frenzyT > 0) dmg += 1; dmg += this.m.frail; this.hp -= dmg; this.invuln = 0.75; this.stun = Math.max(this.stun, s.heavy ? 0.4 : 0.2); this.act = null; this.plant = null; this.buf = null; this.combo = 0; this.blocking = false; G.lastHitBy = s.name || ''; this.lastFrom = s.id || 0;
+    if (this.dead || this.invuln > 0) return false; if (this.skew) this.slideOff(false); if (this.frenzyT > 0) dmg += 1; dmg += this.m.frail; this.hp -= dmg; this.invuln = 0.75; this.stun = Math.max(this.stun, s.heavy ? 0.4 : 0.2); this.act = null; this.plant = null; this.buf = null; this.combo = 0; this.blocking = false; G.lastHitBy = s.name || ''; if (s.id) this.lastFrom = this.bledBy = s.id;
     if (this.frenzyT > 0) FX.text(null, 'FRENZY BROKEN', '#ff9090', 18, { y: 0.24 }); else if (this.lust >= 2) FX.text(null, 'bloodlust lost', '#ff9090', 15, { y: 0.24 }); this.frenzyT = 0; this.lust = 0;
     const dx = s.x === undefined ? 0 : s.x - this.pos.x, dz = s.z === undefined ? 0 : s.z - this.pos.z, d = Math.hypot(dx, dz) || 1, kb = s.kb === undefined ? (s.heavy ? 9 : 5) : s.kb; this.vel.x -= (dx / d) * kb; this.vel.z -= (dz / d) * kb; if (s.up) { this.vel.y = s.up; this.body.grounded = false; } this.knock = 0.25;
     const side = angDiff(this.yaw, yawOf(dx, dz)); this.hurtDir.push({ a: side, t: 0 }); this.cr.kick(Math.sin(side) * -5 - (Math.abs(side) < 0.5 ? rand(-3, 3) : 0)); this.cp.kick(-2.6 * Math.cos(side)); this.fv.kick(2); this.vm.pos.kick(3); this.vm.sy.kick(-6); G.stop(dmg >= 2 ? 0.1 : 0.07); G.shake(0.5 + dmg * 0.16); G.hurtFx(dmg); Sound.flesh(dmg + 1); if (this.hp > 0) Sound.hurt(dmg); FX.lensBlood(5 + dmg * 4); this.bloody(0.1 * dmg); if (Settings.gore) FX.blood(a_.copy(this.eye).addScaledVector(this.look, 0.8).add(b_.set(0, -0.35, 0)), 14 + dmg * 12, c_.set(-dx / d, 0.4, -dz / d).clone(), 3.5);
     if (s.heavy && this.hp > 0) { this.down = 0.55; this.invuln = 1.15; }
     if (this.hp <= 0) this.die(s); return true;
   }
+  // who a death with no blade in it belongs to: whoever kicked you just now, or else the last to draw blood from this life
+  owed() { return (this.shoveT || -99) > this.time - 6 && this.lastFrom ? this.lastFrom : this.bledBy; }
+  // back from a fall nobody caused: in the state you jumped in
+  resume(c) { this.hp = clamp(c.hp, 1, this.maxHp); this.cracks = c.cracks; if (c.broken) { this.broken = true; this.vm.setLen(0.4); this.fig.setWeapon('katana', 0.4); } }
   shove(kx, ky, kz, s = {}) { if (this.dead || this.dashI > 0 || this.invuln > 0.4) return false; const m = 1 + (this.maxHp - this.hp) * 0.13; if (this.plant) { kx *= 0.2; ky *= 0.1; kz *= 0.2; } if (this.skew) this.slideOff(false); this.act = null; this.plant = null; this.vel.set(kx * m, ky, kz * m); this.body.grounded = false; this.knock = 0.4; this.stun = Math.max(this.stun, 0.28); this.lastFrom = s.id || this.lastFrom || 0; this.shoveT = this.time; if (s.name) G.lastHitBy = s.name; this.cp.kick(-2.4); this.vm.pos.kick(5); G.shake(0.5); Sound.kick(); return true; }
   die(s = {}) {
-    if (this.dead) return; if (this.skew) this.slideOff(false); this.dead = true; this.deadT = 0; this.hp = 0; this.act = null; this.plant = null; this.frenzyT = 0; G.lastHitBy = s.name || G.lastHitBy; this.cause = s.cause || 'blade'; Sound.pdeath(); G.slowmo(0.28, 0.9); this.vm.root.visible = false;
-    this.fig.mat.colorWrite = true; this.fig.mat.depthWrite = true; if (this.fig.scarfMesh) this.fig.scarfMesh.visible = true; const v = this.vel.clone().multiplyScalar(0.7); if (s.x !== undefined && this.cause !== 'fall') { const dx = this.pos.x - s.x, dz = this.pos.z - s.z, d = Math.hypot(dx, dz) || 1; v.x += (dx / d) * 4.5; v.z += (dz / d) * 4.5; v.y = Math.max(v.y, 3.4); }
+    if (this.dead) return; if (this.skew) this.slideOff(false); this.left = { hp: this.hp, cracks: this.cracks, broken: this.broken }; this.dead = true; this.deadT = 0; this.hp = 0; this.act = null; this.plant = null; this.frenzyT = 0; G.lastHitBy = s.name || G.lastHitBy; this.cause = s.cause || 'blade'; Sound.pdeath(); G.slowmo(0.28, 0.9); this.vm.root.visible = false;
+    this.fig.mat.colorWrite = true; this.fig.mat.depthWrite = true; this.fig.showStrands(true); const v = this.vel.clone().multiplyScalar(0.7); if (s.x !== undefined && this.cause !== 'fall') { const dx = this.pos.x - s.x, dz = this.pos.z - s.z, d = Math.hypot(dx, dz) || 1; v.x += (dx / d) * 4.5; v.z += (dz / d) * 4.5; v.y = Math.max(v.y, 3.4); }
     this.updateBody(0.016); this.rag = this.fig.ragdoll(v, 1.4); if (this.cause === 'blade' && ((s.dmg || 1) >= 2 || Math.random() < 0.35) && Settings.gore) { this.severed = ['head', 'armR', 'armL', 'waist'][Math.floor(Math.random() * 4)]; this.rag.sever(this.severed, new V3(v.x * 0.5 + rand(-2, 2), rand(3, 5.5), v.z * 0.5 + rand(-2, 2))); a_.set(this.pos.x, this.pos.y + 1.3, this.pos.z); FX.blood(a_.clone(), 80, v.clone().normalize(), 7); FX.gibs(a_, 7, v.clone().multiplyScalar(0.4), 3, 0.04); Sound.sever(1); } else if (this.cause === 'blade') { const q = this.rag.by.chest; if (q) this.rag.wound(q, a_.set(0.04, 0.26, -0.1), b_.set(0, 0.5, -1), 1, 5); } this.rag.twitch = this.severed === 'head' ? 1.4 : 2.4;
     G.onPlayerDeath(s);
   }

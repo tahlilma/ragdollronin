@@ -10,6 +10,7 @@ let hearing = null, tick = 0;
 
 export const Menu = {
   init() {
+    if (Settings.body !== 'f') Settings.body = 'm'; this.who();
     for (const [id, k, f, then] of SLIDERS) $(id).addEventListener('input', (e) => { Settings[k] = +e.target.value; $(id + 'V').textContent = f(Settings[k]); Settings.save(); if (then) then(); if (k === 'sfx' && performance.now() - tick > 160) { tick = performance.now(); Sound.init(); Sound.clang(0.6); } });
     // listening for a new key: before the game hears it, and nothing else may have it meanwhile
     addEventListener('keydown', (e) => { if (!hearing) return; e.preventDefault(); e.stopImmediatePropagation(); this.bind(e.code === 'Escape' ? null : e.code); }, true);
@@ -17,8 +18,9 @@ export const Menu = {
   },
   settings() {
     for (const [id, k, f] of SLIDERS) { $(id).value = Settings[k]; $(id + 'V').textContent = f(Settings[k]); } for (const b of document.querySelectorAll('[data-q]')) this.on(b, Settings.quality === b.dataset.q); for (const b of document.querySelectorAll('[data-line]')) this.on(b, Settings.direct === b.dataset.line);
-    const sw = (id, v) => { const b = $(id); b.setAttribute('aria-checked', String(!!v)); b.classList.toggle('on', !!v); b.lastElementChild.textContent = v ? 'On' : 'Off'; }; sw('goreBtn', Settings.gore); sw('invBtn', Settings.invertY); sw('sndBtn', !Sound.muted); sw('fullBtn', !!document.fullscreenElement); $('fullBtn').hidden = !document.fullscreenEnabled; this.keys();
+    const sw = (id, v) => { const b = $(id); b.setAttribute('aria-checked', String(!!v)); b.classList.toggle('on', !!v); b.lastElementChild.textContent = v ? 'On' : 'Off'; }; sw('goreBtn', Settings.gore); sw('invBtn', Settings.invertY); sw('sndBtn', !Sound.muted); sw('fullBtn', !!document.fullscreenElement); $('fullBtn').hidden = !document.fullscreenEnabled; this.who(); this.keys();
   },
+  who() { for (const b of document.querySelectorAll('[data-body]')) this.on(b, Settings.body === b.dataset.body); },
   on(b, v) { b.classList.toggle('on', v); b.setAttribute('aria-pressed', String(v)); },
   // ---------- keys ----------
   keys() {

@@ -17,6 +17,7 @@ const BONES = [['neck', 'shR'], ['neck', 'shL'], ['shR', 'shL'], ['neck', 'hip']
 const SOFT = [['hpR', 'anR', 0.42], ['hpL', 'anL', 0.42], ['shR', 'haR', 0.24], ['shL', 'haL', 0.24], ['knR', 'knL', 0.16], ['head', 'hip', 0.55], ['elR', 'hpR', 0.18], ['elL', 'hpL', 0.18], ['knR', 'neck', 0.45], ['knL', 'neck', 0.45]];
 const HANG = { uaR: ['shR', 'elR', 'chest'], uaL: ['shL', 'elL', 'chest'], faR: ['elR', 'haR', 'uaR'], faL: ['elL', 'haL', 'uaL'], thR: ['hpR', 'knR', 'hips'], thL: ['hpL', 'knL', 'hips'], shR: ['knR', 'anR', 'thR'], shL: ['knL', 'anL', 'thL'], ftR: ['anR', 'knR', 'shR'], ftL: ['anL', 'knL', 'shL'] };
 const ROOT = { elR: 'shR', haR: 'shR', elL: 'shL', haL: 'shL', knR: 'hpR', anR: 'hpR', knL: 'hpL', anL: 'hpL', head: 'neck' };
+const SLIM = { [MEAT.chest]: 0.86, [MEAT.ua]: 0.84, [MEAT.fa]: 0.88 }; // where women are slighter than the raw faces allow for: with bare skin there, too wide a cut would stick out
 const kindOf = (n) => (n.length === 3 ? n.slice(0, 2) : n);
 
 // ---------- one body part ----------
@@ -31,7 +32,7 @@ export class Piece {
   face(p, kind, at) {
     const k = this.f.k || 1, z = new V3(-p.x, -p.y, -p.z), o = at ? at.clone() : new V3(0, this.k === 1 ? 0.18 : this.k === 8 ? 0.17 : 0, 0), limb = this.k > 2 && this.k < 7; if (!at) { if (limb) { o.set(0, 0, 0); const d = Math.abs(p.y) > 0.25 ? -p.w / p.y : 0; o.y = clamp(d, -0.5, 0.05); } o.addScaledVector(z, o.dot(_a.set(p.x, p.y, p.z)) + p.w); }
     const x = Math.abs(z.y) > 0.8 ? new V3(1, 0, 0) : new V3(0, 1, 0); x.addScaledVector(z, -x.dot(z)).normalize(); const y = z.clone().cross(x), S = (kind < 3 ? 0.62 : kind === 8 ? 0.36 : kind === 7 ? 0.15 : 0.32) * (kind < 7 ? Math.max(1, k) : k > 1.5 ? k : 1);
-    const c = Meat.add(_m.makeBasis(x, y, z).scale(_s.set(S, S, S)).setPosition(o), kind, k); for (const q of this.clips) if (Math.abs(q.w - p.w) > 0.004 || q.x * p.x + q.y * p.y + q.z * p.z < 0.999) Meat.clip(c, q); this.caps.push(c); return c;
+    const c = Meat.add(_m.makeBasis(x, y, z).scale(_s.set(S, S, S)).setPosition(o), kind, k * ((this.f.style.fem && SLIM[kind]) || 1)); for (const q of this.clips) if (Math.abs(q.w - p.w) > 0.004 || q.x * p.x + q.y * p.y + q.z * p.z < 0.999) Meat.clip(c, q); this.caps.push(c); return c;
   }
   put(W) { for (const c of this.caps) Meat.put(c, W); }
   twin() { const m = new THREE.Mesh(this.m.geometry, this.m.material); m.matrixAutoUpdate = false; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.m.parent.add(m); const q = new Piece(this.f, this.n, m, m.matrix); q.own = true; m.matrix.copy(this.W); q.k = this.k; for (const c of this.clips) q.clip(_c.set(c.x, c.y, c.z).clone(), c.w); return q; }
@@ -40,7 +41,7 @@ export class Piece {
 }
 // an arm or a leg on its own: enough of a figure for the ragdoll to work with
 export function looseLimb(fig, parts) {
-  const f = { key: fig.key, s: fig.s, k: fig.k, style: {}, m: {}, j: fig.j, root: new THREE.Group(), weapon: null, mat: uber({ flesh: true, rim: 0.9, detail: 3.2, bump: 0.0016, tone: 0.42 }), stumps: [], flash() {}, world: (n, o) => fig.world(n, o), dispose() { if (this.rag) this.rag.free(); if (this.root.parent) this.root.parent.remove(this.root); this.mat.dispose(); } };
+  const f = { key: fig.key, s: fig.s, k: fig.k, style: { fem: fig.style.fem }, m: {}, j: fig.j, root: new THREE.Group(), weapon: null, mat: uber({ flesh: true, rim: 0.9, detail: 3.2, bump: 0.0016, tone: 0.42 }), stumps: [], flash() {}, world: (n, o) => fig.world(n, o), dispose() { if (this.rag) this.rag.free(); if (this.root.parent) this.root.parent.remove(this.root); this.mat.dispose(); } };
   f.mat.u.uBlood.value = 0.35; f.root.matrixAutoUpdate = false; f.root.matrix.copy(fig.root.matrix); for (const n of parts) { const m = new THREE.Mesh(fig.m[n].geometry, f.mat); m.matrixAutoUpdate = false; m.matrix.copy(fig.m[n].matrix); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; f.m[n] = m; f.root.add(m); } if (fig.root.parent) fig.root.parent.add(f.root); return f;
 }
 
@@ -160,7 +161,7 @@ export class Ragdoll {
         world.pushOut(q.p, q.r); q.v.subVectors(q.p, q.o).divideScalar(h); const s2 = q.v.length(); if (s2 > 26) q.v.multiplyScalar(26 / s2); mv = Math.max(mv, s2);
       }
     }
-    this.still = mv < 0.55 ? this.still + dt : 0; if (this.w && !this.w.rest) this.dropWeapon(dt, world); this.pose(dt);
+    this.still = mv < 0.55 ? this.still + dt : 0; if (this.w && !this.w.rest) this.dropWeapon(dt, world); this.pose(dt); if (this.f.sway) this.f.sway(dt, world);
   }
   // nerves firing: a hand closes, a leg kicks, the back arches
   spasm(dt) { this.twitch -= dt; if (Math.random() < dt * 9) { const k = clamp(this.twitch, 0.25, 1), P = this.p, l = [P.elR, P.elL, P.haR, P.haL, P.knR, P.knL, P.anR, P.anL, P.head].filter((q) => q && q.on); if (l.length) { const q = l[Math.floor(Math.random() * l.length)]; q.v.add(_a.set(rand(-1, 1), rand(0.6, 2), rand(-1, 1)).multiplyScalar(1.9 * k)); this.still = 0; } if (Math.random() < 0.25 && P.neck) { P.neck.v.y += 1.5 * k; this.still = 0; } } }

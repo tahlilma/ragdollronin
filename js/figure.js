@@ -18,6 +18,13 @@ export const STYLES = {
   oni: { gi: '#9a2a1c', hakama: '#c98a24', oni: true, skin: '#a52d1e', trim: '#3a2a20', cord: '#e8dcc0', hat: 'oni', eye: '#ffd84a', bulk: 1.75 },
   tengu: { gi: '#d8d2c4', hakama: '#2c2e42', armor: null, trim: '#d4a62a', cord: '#c2402a', hat: 'tengu', eye: '#ffe060', skin: '#a81e1a', blade: '#e9eef6', hilt: '#251818', tsuba: '#d4a62a', robe: true, pom: true },
   kitsune: { gi: '#f1ece4', hakama: '#b01a30', armor: null, trim: '#7fd8ff', cord: '#c3243a', hat: 'fox', eye: '#ff3048', skin: '#f3e6da', robe: true, skirt: true, hairLong: '#f4f1ee', slim: 0.92 },
+  // the women: their own build, faces and hair (FEM, below). tail: where long hair is tied, which way it leaves the head, how many pieces, how long and how wide
+  samuraiF: { fem: true, slim: 0.9, gi: '#3a1d24', hakama: '#5a1620', armor: '#7d1c26', trim: '#d9a843', cord: '#c9973a', hat: 'crest', crest: '#e8b84a', eye: '#8a5a20', skin: '#dcae8a', lips: '#a02c34', hairCol: '#120d10', blade: '#cfd8db', hilt: '#3a1414', sode: true, tail: { at: [0, 0.27, 0.075], dir: [0, 0.05, 1], n: 9, l: 0.07, w: 1.05 } },
+  heavyF: { fem: true, gi: '#15171d', hakama: '#101218', armor: '#262b35', trim: '#aeb8c4', cord: '#d8343c', hat: 'kabuto', helm: '#12151b', crest: '#e8e2d4', mask: '#d8d0c0', eye: '#ff4a3a', skin: '#c99a78', blade: '#cfd8db', hilt: '#101010', sode: true, bulk: 1.17, crestBig: true, hairCol: '#141016', tail: { at: [0, 0.06, 0.14], dir: [0, -0.6, 1], n: 10, l: 0.075, w: 1.5 } },
+  spearF: { fem: true, slim: 0.9, gi: '#4a3c2a', hakama: '#2b2819', armor: '#5d4a2a', trim: '#c9a050', cord: '#a3262e', hat: 'jingasa', kasa: '#241f1c', eye: '#3a4a2a', skin: '#d3a37c', lips: '#a8453e', hairCol: '#1c1210', hilt: '#6b2a1e', blade: '#e4ecef', tail: { at: [0, 0.12, 0.1], dir: [0, -0.8, 0.7], n: 7, l: 0.07, w: 1 } },
+  ninjaF: { fem: true, slim: 0.88, tight: true, gi: '#1c2032', hakama: '#141724', armor: null, trim: '#3a3f58', cord: '#8e1a2c', hat: 'veil', hood: '#151827', eye: '#7fb8e0', skin: '#e2b896', hairCol: '#0f0f18', blade: '#aeb9c4', hilt: '#15151a', scarf: '#c01f30', tail: { at: [0, 0.285, 0.065], dir: [0, 0.2, 1], n: 10, l: 0.07, w: 1 } },
+  archerF: { fem: true, slim: 0.9, gi: '#7f5f94', hakama: '#3a2440', armor: '#3a2f22', trim: '#8a6a3a', cord: '#b8323e', hat: 'pins', eye: '#4a3020', skin: '#e4bc9a', lips: '#b03a44', hairCol: '#1a1214', robe: true, quiver: true, tail: { at: [0, 0.1, 0.1], dir: [0, -1, 0.5], n: 9, l: 0.07, w: 1.35 } },
+  playerF: { fem: true, slim: 0.9, gi: '#d9d2c0', hakama: '#232d48', armor: '#2a2f3e', trim: '#d9a843', cord: '#c3262f', hat: 'band', hairCol: '#151016', band: '#e5323d', eye: '#5a3a22', skin: '#dcae8a', lips: '#b03640', blade: '#e9f5f7', hilt: '#1c2438', tsuba: '#2a2622', tail: { at: [0, 0.28, 0.07], dir: [0, 0.1, 1], n: 10, l: 0.072, w: 1.1 } },
   player: { gi: '#d9d2c0', hakama: '#232d48', armor: '#2a2f3e', trim: '#d9a843', cord: '#c3262f', hat: 'band', hairCol: '#0e0b10', band: '#e5323d', eye: null, skin: '#c89c76', blade: '#e9f5f7', hilt: '#1c2438', tsuba: '#2a2622', robe: true },
 };
 export const PARTS = ['hips', 'chest', 'head', 'uaR', 'faR', 'uaL', 'faL', 'thR', 'shR', 'thL', 'shL', 'ftR', 'ftL'];
@@ -41,6 +48,7 @@ function plates(b, s, w, n, h, x, y, z, rx, ry, rz) { // sode / tasset: a hangin
   b.mat(s.trim, 0.35, 0.9).box(w * 1.02, 0.016, 0.018, 0, 0, 0, 0, 0, 0, 0.003);
   b.at(null);
 }
+const quiver = (b) => { b.mat('#2a1a12', 0.7).cyl(0.045, 0.055, 0.42, 0.06, 0.2, 0.17, 0.12, 0, -0.35); b.mat('#d8c8a0', 0.8); for (let i = 0; i < 7; i++) { const x = 0.14 + rand(-0.03, 0.03), z = 0.2 + rand(-0.03, 0.03); b.cyl(0.004, 0.004, 0.2, x, 0.44, z, 0.12, 0, -0.35, 5).box(0.024, 0.07, 0.003, x + 0.03, 0.52, z, 0.12, i, -0.35, 0.0005); } };
 const PART = {
   hips(b, s, k) {
     b.mat(s.gi, 0.9).sph(0.15 * k, 0, 0.02, 0, 1.05, 0.85, 0.8);
@@ -67,19 +75,18 @@ const PART = {
     }
     b.mat(s.gi, 0.92).lathe([[0.125 * k, -0.04], [0.14 * k, 0.06], [0.165 * k, 0.2], [0.17 * k, 0.29], [0.125 * k, 0.345], [0.055, 0.375]], 0, 0, 0, 1.12, 0.78);
     b.mat(s.skin, 0.7).cyl(0.052, 0.05, 0.1, 0, 0.385, 0);
-    b.mat(s.robe ? '#efe9dc' : s.trim, 0.85); for (const e of [1, -1]) b.box(0.03, 0.26, 0.012, e * 0.046, 0.27, -0.118 * k - (e > 0 ? 0.006 : 0), -0.24, 0, e * 0.42, 0.003); // crossed collar
+    b.mat(s.robe ? '#efe9dc' : s.trim, 0.85); for (const e of [1, -1]) b.add(wisp([e * 0.055, 0.378, 0.012], [e * 0.075, 0.36, -0.13 * k], [e * -0.036, 0.2, -0.142 * k - (e > 0 ? 0.004 : 0)], 0.021, 0.007, new V3(e * 0.25, 0.35, -1).normalize())); // crossed collar
     if (s.armor && !s.robe) {
       lamellar(b, s, 1.12 * k, -0.03, 0.27, 0.142, 0.168, 6, 0.86 * k);
       b.mat(s.armor, 0.32, 0.65).box(0.2 * k, 0.1, 0.02, 0, 0.29, -0.122 * k, -0.16).mat(s.trim, 0.3, 0.95).box(0.21 * k, 0.012, 0.024, 0, 0.345, -0.113 * k, -0.16).sph(0.02, 0, 0.29, -0.137 * k, 1, 1, 0.5);
       for (const e of [1, -1]) b.mat(s.armor, 0.35, 0.6).box(0.06, 0.02, 0.24, e * 0.1 * k, 0.345, 0, 0, 0, -e * 0.25).mat(s.cord, 0.8).cap(0.008, 0.05, e * 0.1 * k, 0.33, -0.125 * k, 0.5);
     } else if (s.armor) { b.mat(s.armor, 0.45, 0.4).lathe([[0.15, 0.0], [0.176, 0.15], [0.18, 0.24], [0.165, 0.25]], 0, 0, 0, 1.12, 0.84, 0, 0, 0, 20, Math.PI * 0.62, Math.PI * 0.76); b.mat(s.trim, 0.8).box(0.03, 0.42, 0.012, 0, 0.17, -0.135, -0.1, 0, 0.75); }
     if (s.pom) { b.mat('#d8502e', 0.95); for (let i = 0; i < 4; i++) b.sph(0.034, (i % 2 ? 1 : -1) * 0.08, 0.27 - (i >> 1) * 0.12, -0.145, 1, 1, 1, 0, 0, 0, 9); b.mat('#20222e', 0.8); for (const e of [1, -1]) b.box(0.022, 0.36, 0.01, e * 0.08, 0.2, -0.13, -0.1, 0, 0, 0.002); }
-    if (s.quiver) { b.mat('#2a1a12', 0.7).cyl(0.045, 0.055, 0.42, 0.06, 0.2, 0.17, 0.12, 0, -0.35); b.mat('#d8c8a0', 0.8); for (let i = 0; i < 7; i++) { const x = 0.14 + rand(-0.03, 0.03), z = 0.2 + rand(-0.03, 0.03); b.cyl(0.004, 0.004, 0.2, x, 0.44, z, 0.12, 0, -0.35, 5).box(0.024, 0.07, 0.003, x + 0.03, 0.52, z, 0.12, i, -0.35, 0.0005); } }
+    if (s.quiver) quiver(b);
     if (s.cape) { b.mat(s.cape, 0.9); const q = []; for (let i = 0; i < 10; i++) for (let j = 0; j < 9; j++) { const f = (u, w) => { const a = (u / 10 - 0.5) * 2; return [a * (0.24 + w * 0.032) * k, 0.34 - w * 0.115, 0.13 * k + w * 0.026 + Math.cos(u * 2.1) * 0.012 * w * 0.4 - Math.abs(a) * 0.06]; }; q.push([f(i, j), f(i, j + 1), f(i + 1, j + 1), f(i + 1, j)]); } b.add(quadGeo(q)); b.add(quadGeo(q.map((e) => e.slice().reverse())), 0, 0, -0.006); }
   },
   head(b, s) {
-    const face = s.hat === 'tengu' || s.hat === 'oni' ? s.skin : s.skin;
-    b.mat(face, 0.62).sph(0.098, 0, 0.165, -0.005, 0.86, 1.12, 0.98).sph(0.06, 0, 0.1, -0.035, 0.95, 0.75, 1).box(0.02, 0.045, 0.03, 0, 0.158, -0.098, -0.25, 0, 0, 0.007);
+    const man = s.hat === 'band' || s.hat === 'jingasa' || s.hat === 'kasa'; if (man) features(b, s, true); else b.mat(s.skin, 0.62).sph(0.098, 0, 0.165, -0.005, 0.86, 1.12, 0.98).sph(0.06, 0, 0.1, -0.035, 0.95, 0.75, 1).box(0.02, 0.045, 0.03, 0, 0.158, -0.098, -0.25, 0, 0, 0.007);
     const eyes = (y, z, w = 0.017, glow = 3) => { if (!s.eye) { b.mat('#0c0808', 0.3); glow = 0; } else b.mat(s.eye, 0.4, 0, glow); for (const e of [1, -1]) b.sph(w, e * 0.035, y, z, 1.25, 0.5, 0.6, 0, 0, e * -0.2, 8); };
     if (s.hat === 'kabuto') {
       b.mat(s.helm, 0.3, 0.75).dome(0.132, 0, 0.19, 0.008, 0.95, 0.95, 1.08);
@@ -119,10 +126,10 @@ const PART = {
       return;
     }
     // bare or hatted heads: topknot hair, then the hat
-    b.mat(hair, 0.6).sph(0.106, 0, 0.187, 0.018, 0.93, 1.06, 1).sph(0.03, 0, 0.3, 0.03, 0.8, 0.8, 1.5);
+    b.mat(hair, 0.5); if (man) { b.add(scalp([0, 0.29, 0.06])); if (s.hat === 'band') b.sph(0.024, 0, 0.297, 0.04, 0.9, 0.9, 1.2).add(wisp([0, 0.302, 0.075], [0, 0.345, 0.045], [0, 0.318, -0.005], 0.017, 0.013)).mat(s.cord, 0.7).tor(0.019, 0.006, TAU, 0, 0.303, 0.058, 0.5, 0, 0).mat(hair, 0.5); for (const e of [1, -1]) b.add(wisp([e * 0.08, 0.225, -0.036], [e * 0.094, 0.18, -0.045], [e * 0.081, 0.125, -0.036], 0.0105, 0.006)); } else b.sph(0.106, 0, 0.187, 0.018, 0.93, 1.06, 1).sph(0.03, 0, 0.3, 0.03, 0.8, 0.8, 1.5);
     if (s.hair || s.hat === 'band') b.box(0.09, 0.22, 0.03, 0, 0.09, 0.105, 0.12, 0, 0, 0.012);
-    eyes(0.165, -0.094, 0.012, s.hat === 'kasa' ? 4 : 3);
-    if (s.hat === 'band') { b.mat(s.band, 0.75).tor(0.1, 0.012, TAU, 0, 0.21, 0.004, Math.PI / 2 - 0.1, 0, 0, 0.92, 1.04).box(0.028, 0.34, 0.006, 0.02, 0.05, 0.14, 0.25, 0, 0.14, 0.002).box(0.028, 0.28, 0.006, -0.02, 0.07, 0.14, 0.3, 0, -0.16, 0.002); }
+    if (!man) eyes(0.165, -0.094, 0.012, 3);
+    if (s.hat === 'band') { b.mat(s.band, 0.75).tor(0.1, 0.0115, TAU, 0, 0.225, 0.004, Math.PI / 2 - 0.12, 0, 0, 0.95, 1.05, 1, 26).box(0.028, 0.34, 0.006, 0.02, 0.05, 0.14, 0.25, 0, 0.14, 0.002).box(0.028, 0.28, 0.006, -0.02, 0.07, 0.14, 0.3, 0, -0.16, 0.002); }
     if (s.hat === 'kasa') { b.mat(s.kasa, 0.88).lathe([[0.305, 0.155], [0.2, 0.235], [0.1, 0.3], [0.0, 0.335]], 0, 0, 0).mat('#1c140d', 0.95).lathe([[0.0, 0.3], [0.1, 0.27], [0.2, 0.215], [0.304, 0.15]], 0, 0, 0); b.mat('#5c4022', 0.9); for (let i = 0; i < 5; i++) { const t = i / 5; b.tor(lerp(0.3, 0.06, t), 0.0032, TAU, 0, lerp(0.157, 0.317, Math.pow(t, 0.8)), 0, Math.PI / 2, 0, 0, 1, 1, 1, 24); } }
     if (s.hat === 'jingasa') { b.mat(s.kasa, 0.32, 0.6).lathe([[0.21, 0.185], [0.16, 0.235], [0.08, 0.29], [0.0, 0.315]], 0, 0, 0).lathe([[0.0, 0.28], [0.16, 0.22], [0.209, 0.18]], 0, 0, 0).mat('#d9a843', 0.35, 0.9).tor(0.21, 0.005, TAU, 0, 0.185, 0, Math.PI / 2).tor(0.024, 0.005, TAU, 0, 0.25, -0.137, 0.65); }
     if (s.hat === 'tengu') { b.mat(s.skin, 0.32).sph(0.1, 0, 0.158, -0.018, 0.95, 1.12, 0.98).box(0.15, 0.03, 0.04, 0, 0.198, -0.098, 0.3, 0, 0, 0.012).cyl(0.022, 0.012, 0.24, 0, 0.158, -0.215, -Math.PI / 2 + 0.14, 0, 0, 10).sph(0.014, 0, 0.175, -0.334); b.mat('#f2f0ea', 0.95); for (const e of [1, -1]) b.box(0.05, 0.018, 0.014, e * 0.04, 0.208, -0.118, 0, 0, e * 0.35, 0.004); b.box(0.06, 0.15, 0.03, 0, 0.055, -0.09, -0.1, 0, 0, 0.012).sph(0.115, 0, 0.18, 0.03, 0.98, 1.05, 0.95); eyes(0.176, -0.112, 0.014, 5); b.mat('#14141c', 0.5).box(0.055, 0.045, 0.05, 0, 0.285, -0.055, -0.3, 0, 0, 0.008); }
@@ -169,6 +176,148 @@ const PART = {
     if (s.hat === 'tengu') b.mat('#4a3018', 0.8).box(0.075, 0.11, 0.022, 0, -0.13, -0.03);
   },
 };
+/* Women's build: narrower at the waist and shoulder, wider at the hip, a softer face that is never just two dots, and
+ * hair in locks. Their armour is lighter than the men's and shows more skin: a cropped cuirass, bare arms and midriff, and
+ * thighs bare between shorts and greaves. What is missing here is shared with everybody else. */
+const memo = {}, LOW = 0.156;
+// one smooth sculpted face: brow, eye sockets, nose, cheekbones, a narrow jaw. The grid is finest at the front
+function face(id) {
+  if (memo[id]) return memo[id]; const veil = id === 'veil', m = id === 'man' ? 1 : 0; const C = 52, R = 42, p = [], ix = [], row = []; const G2 = (x, y, a, b, u, v) => Math.exp(-(((x - a) / u) ** 2) - ((y - b) / v) ** 2);
+  for (let j = 0; j <= R; j++) for (let i = 0; i <= C; i++) {
+    const q = (i / C) * 2 - 1, th = Math.PI * q * (0.4 + 0.6 * q * q), ph = (j / R) * Math.PI, y = Math.cos(ph), sx = Math.sin(ph) * Math.sin(th), sz = -Math.sin(ph) * Math.cos(th), t = Math.max(0, -y);
+    const X = sx * (0.0785 + m * 0.004) * (1 - (0.33 - m * 0.17) * t ** 1.5), Y = y * 0.106; let Z = sz * 0.09 * (sz < 0 ? 1 + 0.36 * t ** 1.4 : 1 - 0.45 * t);
+    if (sz < 0) { const ax = Math.abs(X), low = clamp((-0.0165 - Y) / 0.006, 0, 1); Z += 0.0085 * G2(ax, Y, 0.0325, 0.0095, 0.0175, 0.0105) - (0.0022 + m * 0.0035) * G2(ax, Y, 0.03, 0.029, 0.02, 0.008) - 0.003 * G2(ax, Y, 0.047, -0.016, 0.017, 0.015) + 0.003 * G2(ax, Y, 0.045, -0.047, 0.014, 0.018) - (0.0035 + m * 0.004) * G2(X, Y, 0, -0.082, 0.016 + m * 0.01, 0.013) + 0.0022 * G2(X, Y, 0, -0.062, 0.018, 0.006);
+      Z -= Math.exp(-((X / (0.0078 + m * 0.0016)) ** 2)) * lerp(0.003 + m * 0.002, 0.0135 + m * 0.0025, clamp((0.016 - Y) / 0.031, 0, 1)) * (1 - low * low * (3 - 2 * low)) * clamp((0.026 - Y) / 0.012, 0, 1) + 0.0042 * G2(ax, Y, 0.0085, -0.0165, 0.0055, 0.0055); }
+    p.push(X, Y + 0.166, Z - 0.002); row[j] = Y + 0.166;
+  }
+  for (let j = 0; j < R; j++) { if (veil && row[j] > LOW) continue; for (let i = 0; i < C; i++) { const a = j * (C + 1) + i, b = a + C + 1; ix.push(a, a + 1, b, a + 1, b + 1, b); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return (memo[id] = g);
+}
+function features(b, s, man) { // the face and what is on it
+  const hair = s.hairCol || '#120e12', eye = s.eye || '#3a2416', q = man ? 0.86 : 1; b.mat(s.skin, 0.52).add(face(man ? 'man' : 'face')); for (const e of [1, -1]) b.sph(0.017, e * (man ? 0.081 : 0.077), 0.163, 0.004, 0.5, 1.25, 0.8, 0, 0, 0, 8);
+  for (const e of [1, -1]) {
+    b.mat('#f1ebe2', 0.25).sph(0.0146, e * 0.0325, 0.1755, -0.0685, 1.2, 0.78, 1, 0, 0, 0, 14).mat(eye, 0.15, 0, man && s.eye ? 4 : 0.22).sph(0.0078 * q, e * 0.0318, 0.1756, -0.0802, 1, 1.04, 0.42, 0, 0, 0, 12).mat('#070508', 0.1).sph(0.0038 * q, e * 0.0318, 0.1758, -0.0829, 1, 1.05, 0.35, 0, 0, 0, 8).mat('#ffffff', 0.1, 0, 0.6).sph(0.0013, e * 0.0318 - 0.0026, 0.1785, -0.0837, 1, 1, 0.5, 0, 0, 0, 6);
+    b.mat(s.skin, 0.52).sph(0.0155, e * 0.0325, man ? 0.1828 : 0.1841, -0.0683, 1.2, 0.6, 1.02, 0, 0, e * (man ? -0.08 : 0.06), 14); if (man) b.sph(0.0152, e * 0.0325, 0.1672, -0.0683, 1.2, 0.5, 1.02, 0, 0, 0, 14);
+    b.mat('#0b0709', 0.6).add(wisp([e * 0.0165, 0.1755, -0.0815], [e * 0.031, 0.1868 - (man ? 0.0022 : 0), -0.0905], [e * 0.0538, man ? 0.1795 : 0.1832, man ? -0.072 : -0.0735], man ? 0.0015 : 0.0022, 0.0026)); // a lid, and the line of the lashes along its edge
+    b.mat(hair, 0.7).add(man ? wisp([e * 0.011, 0.19, -0.095], [e * 0.033, 0.2045, -0.103], [e * 0.0585, 0.193, -0.077], 0.0046, 0.0035) : wisp([e * 0.0125, 0.1925, -0.0905], [e * 0.031, 0.2035, -0.096], [e * 0.0555, 0.196, -0.0755], 0.0027, 0.0022));
+    if (man) b.add(wisp([e * 0.001, 0.1335, -0.097], [e * 0.018, 0.1345, -0.1], [e * 0.031, 0.1155, -0.086], 0.0034, 0.0028)); // a thin moustache
+  }
+  if (man) b.add(wisp([0, 0.1, -0.092], [0, 0.085, -0.103], [0, 0.058, -0.088], 0.0085, 0.006)).mat('#8a5644', 0.5).sph(0.0118, 0, 0.1235, -0.0905, 1.4, 0.24, 0.5, 0, 0, 0, 12).sph(0.0112, 0, 0.1178, -0.0895, 1.2, 0.34, 0.52, 0, 0, 0, 12);
+}
+// a tube with a flat section run through a row of points: a lock of hair, a ribbon of cloth
+const _t = new V3(), _sd = new V3(), _up = new V3();
+function tube(P, N, pts, R, wide, deep, ref, twist = 0) {
+  const n = pts.length; for (let i = 0; i < n; i++) {
+    const u = i / (n - 1), w = Math.max(1e-4, wide(u)), d = Math.max(1e-4, deep(u)), c = pts[i]; _t.subVectors(pts[Math.min(n - 1, i + 1)], pts[Math.max(0, i - 1)]).normalize(); _sd.crossVectors(_t, ref); if (_sd.lengthSq() < 1e-6) _sd.set(1, 0, 0); _sd.normalize(); _up.crossVectors(_sd, _t);
+    for (let j = 0; j < R; j++) { const a = (j / R) * TAU + twist * u, x = Math.cos(a), y = Math.sin(a), o = (i * R + j) * 3, l = Math.hypot(x * d, y * w) || 1; for (let k = 0; k < 3; k++) { const s = _sd.getComponent(k), q = _up.getComponent(k); P[o + k] = c.getComponent(k) + s * x * w + q * y * d; N[o + k] = (s * x * d + q * y * w) / l; } }
+  }
+}
+function tubeGeo(n, R, streak = 0) {
+  const g = new THREE.BufferGeometry(), c = [], ix = []; for (let i = 0; i < n; i++) for (let j = 0; j < R; j++) { const k = j % 2 ? 1 - streak : 1 + streak * 0.5; c.push(k, k, k); } for (let i = 0; i < n - 1; i++) for (let j = 0; j < R; j++) { const a = i * R + j, b = i * R + ((j + 1) % R); ix.push(a, a + R, b, b, a + R, b + R); }
+  for (const k of ['position', 'normal']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * R * 3), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(ix); return g;
+}
+function wisp(a, m, z, w, d, ref) {
+  const n = 9, R = 8, g = tubeGeo(n, R, 0.35), pts = Array.from({ length: n }, (_, i) => { const u = i / (n - 1), v = 1 - u; return new V3(...[0, 1, 2].map((k) => v * v * a[k] + 2 * v * u * m[k] + u * u * z[k])); }), f = (u) => Math.min(1, 0.45 + u * 2.2) * (1 - u ** 2.6);
+  tube(g.attributes.position.array, g.attributes.normal.array, pts, R, (u) => w * f(u), (u) => d * f(u), ref || new V3(m[0], m[1] - 0.17, m[2]).normalize()); return g;
+}
+// the hair on the skull, combed towards the knot, in strands of slightly different shades
+function scalp(at) {
+  const C = 80, R = 16, p = [], c = [], ix = [], o = new V3(0, 0.192, 0.014), q = new Qt().setFromUnitVectors(new V3(0, 1, 0), new V3(at[0], at[1] - o.y, at[2] - o.z).normalize()), v = new V3();
+  for (let j = 0; j <= R; j++) for (let i = 0; i <= C; i++) { const m = i % C, a = (m / C) * TAU, ph = (j / R) * Math.PI, h = Math.abs(Math.sin(m * 78.233) * 43758.5) % 1, r = 1 + (h - 0.5) * 0.035 * Math.sin(ph); v.set(Math.sin(ph) * Math.cos(a), Math.cos(ph), Math.sin(ph) * Math.sin(a)).applyQuaternion(q); const y = v.y * 0.108 * r + o.y; let z = v.z * 0.1055 * r + o.z; if (z < -0.018) z = lerp(-0.018, z, clamp((y - 0.2) / 0.03, 0, 1)); /* the face stays clear */ p.push(v.x * 0.0985 * r + o.x, y, z); const k = 0.6 + h * 0.75; c.push(k, k, k); }
+  for (let j = 0; j < R; j++) for (let i = 0; i < C; i++) { const a = j * (C + 1) + i, b = a + C + 1; ix.push(a, a + 1, b, a + 1, b + 1, b); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
+}
+// The bare waist, the same shape in the space of the chest (off 0) and of the hips (off 0.13). It bends at y = 0: past that
+// each half draws in, so that it turns inside the other one instead of sticking out of it
+function midriff(k, off, y0, y1, end) {
+  const C = 60, R = 18, p = [], c = [], ix = [], P = [[-0.1, 0.16], [-0.06, 0.149], [-0.02, 0.132], [0.03, 0.1235], [0.08, 0.131], [0.14, 0.149]], G = (x, u) => Math.exp(-((x / u) ** 2));
+  for (let j = 0; j <= R; j++) for (let i = 0; i <= C; i++) {
+    const y = lerp(y0, y1, j / R), q = (i / C) * 2 - 1, a = Math.PI * q * (0.45 + 0.55 * q * q); let n = 0; while (n < P.length - 2 && y > P[n + 1][0]) n++; const t = clamp((y - P[n][0]) / (P[n + 1][0] - P[n][0]), 0, 1), r = lerp(P[n][1], P[n + 1][1], t * t * (3 - 2 * t)) * k * (1 - 0.3 * clamp((y * end) / 0.05, 0, 1) ** 2), x = Math.sin(a) * r * 1.06, ax = Math.abs(x) / k, front = Math.cos(a) > 0;
+    const line = front ? G(ax, 0.008) * clamp((y + 0.03) * 30, 0, 1) : G(ax, 0.014), side = front ? G(ax - 0.062, 0.012) : 0, navel = front ? G(ax, 0.0055) * G(y + 0.004, 0.0075) : 0; let z = -Math.cos(a) * r * 0.8; z += (front ? 1 : -1) * (line * (front ? 0.0022 : 0.006) + side * 0.002 + navel * 0.006);
+    p.push(x, y + off, z); const m = 1 - line * 0.09 - side * 0.05 - navel * 0.55; c.push(m, m * (1 - navel * 0.2), m * (1 - navel * 0.2));
+  }
+  for (let j = 0; j < R; j++) for (let i = 0; i < C; i++) { const a = j * (C + 1) + i, b = a + C + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
+}
+// pleated cloth hanging round part of a circle, with an inside as well as an outside, and piping down both of its edges
+function pleats(b, col, trim, pts, a0, arc, sx, sz, n = 34) {
+  for (const L of [pts, pts.map((q) => [q[0] - 0.004, q[1]]).reverse()]) { const g = new THREE.LatheGeometry(L.map((q) => new THREE.Vector2(q[0], q[1])), n, a0, arc), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const f = 1 + (Math.floor(i / L.length / 2) % 2 ? 0.035 : -0.035) * clamp((0.06 - p.getY(i)) * 6, 0, 1); p.setX(i, p.getX(i) * f * sx); p.setZ(i, p.getZ(i) * f * sz); } g.computeVertexNormals(); b.mat(col, 0.93).add(g); }
+  b.mat(trim, 0.7, 0.2); for (const a of [a0, a0 + arc]) for (let i = 0; i < pts.length - 1; i++) { const at = (q) => [Math.sin(a) * q[0] * sx, q[1], Math.cos(a) * q[0] * sz]; b.rod(at(pts[i]), at(pts[i + 1]), 0.0042, 0.0042, 6); }
+}
+const FEM = {
+  hips(b, s, k) {
+    const split = s.robe || s.hat === 'band'; b.mat(s.skin, 0.55).add(midriff(k, 0.13, -0.1, 0.05, 1)).mat(split || s.tight ? s.hakama : s.gi, 0.9).lathe([[0.0, -0.168], [0.06, -0.163], [0.112, -0.146], [0.158, -0.1], [0.176, -0.03], [0.166, 0.03], [0.156, 0.07]], 0, 0, 0, 1.04 * k, 0.86 * k, 0, 0, 0, 28); // shorts, under whatever hangs over them
+    if (split) { const L = [[0.226 * k, -0.215], [0.204 * k, -0.09], [0.164 * k, 0.035], [0.15 * k, 0.06]]; pleats(b, s.hakama, s.trim, L, -1.2, 2.4, 1.03, 0.87); pleats(b, s.hakama, s.trim, L, Math.PI - 0.5, 1, 1.03, 0.87, 16); } // hakama, slit at the sides
+    else { // a cloth before and behind, and plates over the hips
+      const w = s.tight ? 0.15 : 0.125; for (const e of [1, -1]) { b.mat(s.tight ? s.gi : s.hakama, 0.92); for (let i = 0; i < 3; i++) b.box((w - i * 0.008) * k, 0.112, 0.007, 0, -0.02 - i * 0.1, e * (0.158 + i * 0.012) * k, e * -0.1, 0, 0, 0.002); b.mat(s.tight ? s.cord : s.trim, 0.7, s.tight ? 0 : 0.4).box((w - 0.01) * k, 0.012, 0.01, 0, -0.271, e * 0.187 * k, e * -0.1, 0, 0, 0.002); }
+      if (s.armor) for (const e of [1, -1]) for (const a of [0.82, 1.42, 2.02]) plates(b, s, 0.112 * k, a > 2 ? 2 : 3, 0.056, Math.sin(a) * e * 0.182 * k, 0.045, Math.cos(a) * 0.158 * k, 0, a * e + Math.PI, 0);
+    }
+    b.mat(s.cord, 0.78).lathe([[0.171 * k, 0.022], [0.172 * k, 0.05], [0.161 * k, 0.082], [0.148 * k, 0.09]], 0, 0, 0, 1.04, 0.87, 0, 0, 0, 28).mat(s.trim, 0.5, 0.5).tor(0.1725 * k, 0.005, TAU, 0, 0.052, 0, Math.PI / 2, 0, 0, 1.04, 0.87, 1, 30); // slung low, on the hips
+    b.mat(s.cord, 0.8).box(0.1, 0.05, 0.035, 0, 0.055, 0.155 * k, 0, 0, 0.1).box(0.045, 0.06, 0.045, 0, 0.055, 0.162 * k).box(0.034, 0.27, 0.008, -0.026, -0.09, 0.196 * k, -0.16, 0, -0.1).box(0.034, 0.22, 0.008, 0.03, -0.07, 0.194 * k, -0.16, 0, 0.13); // the sash is tied behind
+    if (s.blade) b.mat('#15100f', 0.3, 0.1).rod([-0.19 * k, 0.06, -0.12], [-0.27 * k, -0.12, 0.5], 0.016, 0.012, 8).mat(s.trim, 0.3, 0.9).rod([-0.19 * k, 0.06, -0.12], [-0.194 * k, 0.05, -0.09], 0.018, 0.018, 8);
+  },
+  chest(b, s, k) {
+    b.mat(s.skin, 0.55).add(midriff(k, 0, -0.05, 0.14, -1)).lathe([[0.146, 0.13], [0.163, 0.22], [0.16, 0.285], [0.12, 0.335], [0.062, 0.36], [0.04, 0.376]], 0, 0, 0, 1.08 * k, 0.78 * k, 0, 0, 0, 28).cyl(0.043, 0.039, 0.11, 0, 0.385, 0.002); for (const e of [1, -1]) b.add(wisp([e * 0.016, 0.337, -0.083 * k], [e * 0.07 * k, 0.333, -0.093 * k], [e * 0.145 * k, 0.335, -0.02], 0.0075, 0.006)).sph(0.06, e * 0.15 * k, 0.292, 0.001, 1.08 * k / 0.9, 0.86, k / 0.9, 0, 0, e * -0.35, 18); // collarbones, and the root of the shoulder
+    b.mat(s.cord, 0.75).tor(0.0425, 0.0055, TAU, 0, 0.388, 0.002, Math.PI / 2, 0, 0, 1, 1, 1, 20).mat(s.trim, 0.3, 0.95).sph(0.0085, 0, 0.386, -0.045, 1, 1, 0.7);
+    if (s.armor && !s.robe && s.hat !== 'band') { // a cropped cuirass: laced below, one plate above, closed up to the collarbones
+      b.mat(s.armor, 0.32, 0.62).lathe([[0.14, 0.098], [0.151, 0.098], [0.164, 0.15], [0.178, 0.21], [0.176, 0.25], [0.163, 0.29], [0.156, 0.306], [0.146, 0.302]], 0, 0, -0.002, 1.08 * k, 0.9 * k, 0, 0, 0, 32); lamellar(b, s, 1.09 * k, 0.1, 0.2, 0.147, 0.176, 3, 0.905 * k);
+      b.mat(s.trim, 0.3, 0.95).tor(0.157, 0.006, TAU, 0, 0.306, -0.002, Math.PI / 2, 0, 0, 1.08 * k, 0.9 * k, 1, 32).tor(0.153, 0.0055, TAU, 0, 0.1, -0.002, Math.PI / 2, 0, 0, 1.08 * k, 0.9 * k, 1, 32).tor(0.182, 0.0045, TAU, 0, 0.205, -0.002, Math.PI / 2, 0, 0, 1.08 * k, 0.9 * k, 1, 32).sph(0.02, 0, 0.256, -0.159 * k, 1, 1, 0.5);
+      for (const e of [1, -1]) b.mat(s.armor, 0.35, 0.6).box(0.046, 0.016, 0.24 * k, e * 0.102 * k, 0.336, 0, 0, 0, -e * 0.42).mat(s.cord, 0.8).cap(0.008, 0.045, e * 0.1 * k, 0.312, -0.122 * k, 0.5).cap(0.008, 0.045, e * 0.1 * k, 0.312, 0.122 * k, -0.5);
+    } else { // a cropped top
+      const top = s.robe ? '#e9e2d2' : s.gi; b.mat(top, 0.9).lathe([[0.142, 0.1], [0.15, 0.1], [0.166, 0.165], [0.171, 0.225], [0.167, 0.28], [0.156, 0.303], [0.146, 0.303]], 0, 0, 0, 1.08 * k, 0.8 * k, 0, 0, 0, 28); for (const e of [1, -1]) b.sph(0.074 * k, e * 0.056 * k, 0.21, -0.066 * k, 1.05, 0.98, 0.8, 0, 0, 0, 16);
+      b.mat(s.robe || s.tight ? s.cord : s.hakama, 0.85).tor(0.1535, 0.0065, TAU, 0, 0.104, 0, Math.PI / 2, 0, 0, 1.08 * k, 0.8 * k, 1, 28); if (!s.robe) for (const e of [1, -1]) b.add(wisp([e * 0.047, 0.375, 0.012], [e * 0.066, 0.352, -0.118 * k], [e * -0.03, 0.262, -0.141 * k - (e > 0 ? 0.004 : 0)], 0.018, 0.006, new V3(e * 0.25, 0.35, -1).normalize())); // collar
+      if (s.robe) { b.mat('#cfc6b2', 0.92); for (let i = 0; i < 5; i++) b.tor(lerp(0.155, 0.1725, i / 4), 0.003, TAU, 0, 0.128 + i * 0.03, 0, Math.PI / 2 + (i % 2 ? 0.05 : -0.05), 0, 0, 1.08 * k, 0.8 * k, 1, 28); // bandages, and a kimono worn off the shoulder that draws the bow
+        const K = [[0.166, -0.09], [0.144, -0.02], [0.137, 0.03], [0.146, 0.09], [0.172, 0.17], [0.18, 0.235], [0.174, 0.292], [0.13, 0.345], [0.058, 0.378]]; pleats(b, s.gi, s.cord, K, 0.1, Math.PI - 0.2, 1.08 * k, 0.82 * k, 20); }
+      if (s.armor) b.mat(s.armor, 0.42, 0.4).lathe([[0.15, 0.108], [0.163, 0.135], [0.181, 0.205], [0.178, 0.25], [0.168, 0.278]], 0, 0, -0.006, 1.09 * k, 0.9 * k, 0, 0, 0, 24, Math.PI * 0.6, Math.PI * 0.8).mat(s.trim, 0.35, 0.9).lathe([[0.1695, 0.274], [0.1665, 0.287]], 0, 0, -0.006, 1.09 * k, 0.9 * k, 0, 0, 0, 24, Math.PI * 0.6, Math.PI * 0.8).lathe([[0.1475, 0.099], [0.1525, 0.111]], 0, 0, -0.006, 1.09 * k, 0.9 * k, 0, 0, 0, 24, Math.PI * 0.6, Math.PI * 0.8); // a light breastplate
+      b.mat(s.tight ? s.trim : s.cord, 0.85); for (const e of [1, -1]) b.box(0.016, 0.24, 0.008, 0, 0.215, 0.142 * k, 0.06, 0, e * 0.86, 0.002); // straps crossed over the back
+    }
+    if (s.quiver) quiver(b);
+  },
+  head(b, s) {
+    if (s.hat === 'kabuto') { PART.head(b, s); return; }
+    const hair = s.hairCol; features(b, s, false);
+    if (s.hat === 'veil') b.mat(s.hood, 0.9).add(face('veil'), 0, 0, 0, 0, 0, 0, 1.055, 1, 1.05).lathe([[0.07, 0.0], [0.056, 0.05], [0.064, 0.1]], 0, 0, 0);
+    else b.mat(s.lips, 0.34).sph(0.0118, 0, 0.1243, -0.0903, 1.35, 0.3, 0.5, 0, 0, 0, 12).sph(0.0112, 0, 0.1183, -0.0893, 1.12, 0.42, 0.52, 0, 0, 0, 12);
+    const T = s.tail ? s.tail.at : [0, 0.1, 0.1]; b.mat(hair, 0.4).add(scalp(T)); // combed back to where it is tied, a fringe swept from the parting, and a long lock before each ear
+    for (const e of [1, -1]) {
+      for (let i = 0; i < 4; i++) { const u = i / 3; b.add(wisp([0.012 + e * (0.002 + i * 0.006), 0.297 - i * 0.003, -0.02 - i * 0.014], [e * (0.05 + i * 0.012) + 0.004, 0.268 - i * 0.006, -0.112 + i * 0.014], [e * (0.066 + i * 0.008), 0.196 - u * 0.03, -0.077 + i * 0.012], 0.0135, 0.006)); }
+      const y = s.hat === 'pins' ? 0.0 : 0.052; b.add(wisp([e * 0.076, 0.24, -0.045], [e * 0.103, 0.14, -0.062], [e * 0.066, y, -0.07], 0.0115, 0.006)).add(wisp([e * 0.084, 0.225, -0.022], [e * 0.103, 0.13, -0.03], [e * 0.082, y + 0.035, -0.036], 0.012, 0.0065));
+    }
+    b.add(wisp([0.012, 0.293, -0.045], [-0.004, 0.258, -0.116], [-0.03, 0.207, -0.103], 0.006, 0.004)).add(wisp([0.014, 0.293, -0.045], [0.022, 0.256, -0.117], [0.016, 0.213, -0.107], 0.0052, 0.004));
+    if (s.tail && T[1] > 0.2) b.sph(0.031, T[0], T[1] + 0.002, T[2] + 0.008, 1, 0.9, 1.1).mat(s.cord, 0.7).tor(0.023, 0.007, TAU, T[0], T[1] + 0.006, T[2] + 0.02, 0.5, 0, 0).mat(hair, 0.42); else if (s.tail) b.sph(0.045, 0, 0.13, 0.078, 1.2, 1.3, 0.75).mat(s.cord, 0.7).tor(0.03, 0.007, TAU, 0, 0.104, 0.1, 1.2, 0, 0, 1.1, 0.8);
+    if (s.hat === 'band') { b.mat(s.band, 0.75).tor(0.101, 0.0105, TAU, 0, 0.226, 0.006, Math.PI / 2 - 0.14, 0, 0, 0.96, 1.05, 1, 26).box(0.026, 0.3, 0.006, 0.02, 0.07, 0.13, 0.2, 0, 0.16, 0.002).box(0.026, 0.25, 0.006, -0.02, 0.09, 0.13, 0.25, 0, -0.18, 0.002); }
+    if (s.hat === 'veil') b.mat(s.cord, 0.8).tor(0.102, 0.01, TAU, 0, 0.222, 0.006, Math.PI / 2 - 0.12, 0, 0, 0.96, 1.05, 1, 26).mat('#6a728c', 0.3, 0.9).box(0.09, 0.03, 0.012, 0, 0.215, -0.101, 0.2, 0, 0, 0.004);
+    if (s.hat === 'crest') { b.mat(s.trim, 0.3, 0.95).tor(0.1025, 0.0085, TAU, 0, 0.228, 0.006, Math.PI / 2 - 0.16, 0, 0, 0.96, 1.05, 1, 26).box(0.07, 0.03, 0.01, 0, 0.226, -0.103, 0.15, 0, 0, 0.003).mat(s.crest, 0.25, 1, 0.05).add(horn, 0, 0.24, -0.108, -0.2, 0, 0, 0.72, 0.72, 1).mat(s.cord, 0.4).sph(0.009, 0, 0.227, -0.11); }
+    if (s.hat === 'pins') { b.mat(s.trim, 0.3, 0.95).rod([-0.1, 0.24, 0.07], [0.12, 0.27, 0.06], 0.0035, 0.0035, 6).rod([-0.12, 0.27, 0.075], [0.1, 0.235, 0.065], 0.0035, 0.0035, 6); b.mat(hair, 0.42).sph(0.05, 0, 0.265, 0.07, 1.15, 0.85, 0.95); b.mat('#d8485c', 0.6); for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; b.sph(0.013, 0.083 + Math.cos(a) * 0.014, 0.235 + Math.sin(a) * 0.014, -0.022, 0.6, 1, 1, 0, 0, 0, 7); } b.mat('#f2c860', 0.5).sph(0.008, 0.092, 0.235, -0.022, 1, 1, 1, 0, 0, 0, 7); }
+    if (s.hat === 'jingasa') b.mat(s.kasa, 0.32, 0.6).lathe([[0.21, 0.205], [0.16, 0.252], [0.08, 0.305], [0.0, 0.33]], 0, 0, 0).lathe([[0.0, 0.295], [0.16, 0.236], [0.209, 0.2]], 0, 0, 0).mat('#d9a843', 0.35, 0.9).tor(0.21, 0.005, TAU, 0, 0.205, 0, Math.PI / 2).tor(0.024, 0.005, TAU, 0, 0.267, -0.137, 0.65).mat(s.cord, 0.8).rod([0.08, 0.2, -0.03], [0.02, 0.068, -0.07], 0.004, 0.004, 6).rod([-0.08, 0.2, -0.03], [-0.02, 0.068, -0.07], 0.004, 0.004, 6);
+  },
+  ua(b, s, k, e) {
+    const r = k / 0.9; if (s.robe && e > 0) { b.mat(s.gi, 0.92).cap(0.05, 0.2, 0, -0.13, 0).sph(0.062, 0, 0, 0).lathe([[0.086, -0.27], [0.072, -0.12], [0.062, 0]], 0, 0, 0, 0.9, 1.05); return; }
+    b.mat(s.skin, 0.55).lathe([[0.0, -0.305], [0.031, -0.295], [0.036, -0.25], [0.037, -0.19], [0.0415, -0.12], [0.043, -0.06], [0.049, -0.015], [0.045, 0.008], [0.029, 0.023], [0.0, 0.029]], 0, 0, 0, r, 1.08 * r, 0, 0, 0, 20).mat(s.cord, 0.8).tor(0.0405, 0.0045, TAU, 0, -0.17, 0, Math.PI / 2 + 0.15, 0, 0, r, 1.06 * r);
+    if (s.sode) plates(b, s, 0.15 * k, 5, 0.045, e * 0.066 * r, 0.065, 0, 0, e * Math.PI / 2, 0); else if (s.armor && s.hat === 'jingasa') plates(b, s, 0.13 * k, 2, 0.05, e * 0.06, 0.058, 0, 0, e * Math.PI / 2, 0);
+  },
+  fa(b, s, k, e) {
+    const r = k / 0.9; if (s.robe && e > 0) b.mat(s.gi, 0.92).cap(0.038, 0.18, 0, -0.1, 0).lathe([[0.105, -0.17], [0.09, -0.08], [0.072, 0.02]], 0, 0, 0.018, 0.6, 1.1).lathe([[0.065, 0.0], [0.082, -0.08], [0.1, -0.168]], 0, 0, 0.018, 0.58, 1.08).mat(s.armor || s.trim, 0.6).cyl(0.036, 0.04, 0.09, 0, -0.205, 0);
+    else {
+      b.mat(s.skin, 0.55).lathe([[0.02, -0.28], [0.0235, -0.25], [0.029, -0.18], [0.0355, -0.08], [0.0345, -0.02], [0.028, 0.02], [0.0, 0.034]], 0, 0, 0, r, 1.06 * r, 0, 0, 0, 18).mat(s.trim === '#d9a843' ? '#2a2430' : s.trim, 0.8).cyl(0.0285 * r, 0.0375 * r, 0.15, 0, -0.165, 0);
+      if (s.armor) { b.mat(s.armor, 0.35, 0.6); for (let i = 0; i < 4; i++) b.box(0.019 * r, 0.14, 0.01, Math.sin(-0.9 + i * 0.6) * 0.0375 * r, -0.165, -Math.cos(-0.9 + i * 0.6) * 0.0375 * r, 0.06, 0.9 - i * 0.6, 0, 0.004); } b.mat(s.cord, 0.8).tor(0.0385 * r, 0.0045, TAU, 0, -0.095, 0, Math.PI / 2).tor(0.0305 * r, 0.0045, TAU, 0, -0.235, 0, Math.PI / 2);
+    }
+    b.mat(s.skin, 0.55).box(0.042 * r, 0.062 * r, 0.054 * r, 0, -0.282, -0.006, 0, 0, 0, 0.016); for (let i = 0; i < 4; i++) b.cap(0.01 * r, 0.026 * r, -e * 0.021 * r, -0.262 - i * 0.0175 * r, -0.028 * r, 0, 0, Math.PI / 2);
+  },
+  th(b, s, k, e) {
+    const r = k / 0.9, split = s.robe || s.hat === 'band'; b.mat(s.skin, 0.55).lathe([[0.05, -0.475], [0.0605, -0.44], [0.063, -0.38], [0.0715, -0.27], [0.08, -0.15], [0.083, -0.06], [0.08, 0.0], [0.05, 0.05]], 0, 0, 0, r, 1.05 * r, 0, 0, 0, 22);
+    b.mat(split || s.tight ? s.hakama : s.gi, 0.9).lathe([[0.082, -0.108], [0.0875, -0.106], [0.089, -0.05], [0.087, 0.0], [0.05, 0.06]], 0, 0, 0, r, 1.05 * r, 0, 0, 0, 22); // shorts
+    if (split) { pleats(b, s.hakama, s.trim, [[0.139 * k, -0.47], [0.123 * k, -0.25], [0.103 * k, 0.02]], e > 0 ? 2.72 : -2.72 - 4.62, 4.62, 1, 1, 30); b.mat(s.cord, 0.8).tor(0.076, 0.0055, TAU, 0, -0.215, 0, Math.PI / 2 + 0.08, 0, 0, 1, 1.05); return; } // the slit is on the outside
+    b.mat(s.hakama, 0.86).lathe([[0.05, -0.48], [0.0635, -0.45], [0.066, -0.38], [0.0735, -0.285], [0.07, -0.28]], 0, 0, 0, r, 1.06 * r, 0, 0, 0, 22).mat(s.cord, 0.8).tor(0.0735 * r, 0.006, TAU, 0, -0.288, 0, Math.PI / 2, 0, 0, 1, 1.06); // long stockings
+    if (s.tight) b.mat(s.cord, 0.8).tor(0.079, 0.0055, TAU, 0, -0.2, 0, Math.PI / 2 + 0.1).mat(s.trim, 0.6, 0.3).box(0.03, 0.09, 0.014, e * 0.083, -0.21, 0, 0, e * Math.PI / 2, 0); // a pouch of needles
+    else { b.mat(s.armor, 0.33, 0.65); for (let i = 0; i < 3; i++) b.box(0.036 * r, 0.115, 0.012, Math.sin((i - 1) * 0.55) * 0.072 * r, -0.36, -Math.cos((i - 1) * 0.55) * 0.074 * r, 0.07, (1 - i) * 0.55, 0, 0.004); b.mat(s.trim, 0.35, 0.9).box(0.06 * r, 0.012, 0.012, 0, -0.303, -0.08 * r, 0.07, 0, 0, 0.003); } // the greave goes on above the knee
+  },
+  sh(b, s, k) {
+    if (!s.tight) { PART.sh(b, s, k); return; }
+    b.mat(s.hakama, 0.86).sph(0.054, 0, 0.0, 0, 1, 1.1, 1.02).lathe([[0.036, -0.4], [0.042, -0.3], [0.056, -0.13], [0.05, 0.02]], 0, 0, 0.006, 1, 1.12, 0, 0, 0, 16).mat(s.trim, 0.8); for (let i = 0; i < 7; i++) { const t = i / 6; b.tor(lerp(0.057, 0.042, t), 0.0075, TAU, 0, -0.13 - i * 0.04, 0.006, Math.PI / 2 + 0.16, 0, 0, 1, 1.1); }
+    b.mat('#6a728c', 0.35, 0.85).box(0.05, 0.16, 0.012, 0, -0.19, -0.056, 0.05, 0, 0, 0.005);
+  },
+};
 const prongs = new THREE.ConeGeometry(0.5, 1, 4).translate(0, 0.5, 0);
 const horn = (() => { // kuwagata crest: two upswept blades
   const q = []; for (const e of [1, -1]) { let a = [e * 0.012, 0, 0], w = 0.022; for (let i = 0; i < 8; i++) { const t = (i + 1) / 8, b = [e * (0.012 + 0.105 * Math.sin(t * 1.5)), 0.17 * t * t + 0.03 * t, -0.012 * t], w2 = 0.022 * (1 - t * 0.55) + (i === 6 ? 0.012 : 0); const f = [[a[0], a[1] - w, a[2]], [b[0], b[1] - w2 * (1 - t), b[2]], [b[0], b[1] + w2 * 0.6, b[2]], [a[0], a[1] + w * 0.6, a[2]]]; q.push(e > 0 ? f : f.slice().reverse(), (e > 0 ? f.slice().reverse() : f).map((p) => [p[0], p[1], p[2] + 0.006])); a = b; w = w2; } } return quadGeo(q);
@@ -177,10 +326,12 @@ function partGeo(name, key, s) {
   const id = key + ':' + name; let g = partCache.get(id);
   if (!g) {
     const b = new GB(), k = s.bulk || s.slim || 1, e = name.endsWith('R') ? 1 : -1, f = name.length === 3 ? name.slice(0, 2) : name;
-    PART[f](b, s, k, e); g = b.build(); g.setAttribute('aPart', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(PARTS.indexOf(name) + 1), 1)); partCache.set(id, g);
+    ((s.fem && FEM[f]) || PART[f])(b, s, k, e); g = b.build(); g.setAttribute('aPart', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(PARTS.indexOf(name) + 1), 1)); partCache.set(id, g);
   }
   return g;
 }
+
+export function warmLook(key, s) { for (const n of PARTS) partGeo(n, key, s); }
 
 // ---------- weapons ----------
 const weaponCache = new Map();
@@ -237,7 +388,7 @@ export class Figure {
     this.wp = new V3(0.1, 0, -0.35); this.wq = new Qt(); this.tp = new V3(); this.tq = new Qt(); this.anchor = new V3(0, 1.4, 0);
     this.phase = Math.random() * TAU; this.crouch = 0; this.lean = 0; this.twist = 0; this.roll = 0; this.headYaw = 0; this.headPitch = 0; this.spd = 0; this.mvx = 0; this.mvz = -1;
     this.pos = new V3(); this.yaw = 0; this.air = 0; this.oneHand = false; this.offHand = null; this.legLift = 0; this.cut = 0; this.t = Math.random() * 10; this.hitP = 0; this.hitR = 0; this.spin = 0; this.flip = 0;
-    if (s.scarf) this.addScarf(s.scarf);
+    this.strands = []; if (s.scarf) this.strands.push(new Strand('chest', { at: [0, 0.38, 0.09], n: 9, l: 0.095, g: 5.5 }, s.scarf)); if (s.tail) this.strands.push(new Strand('head', { g: 8.5, ...s.tail }, s.hairCol));
   }
   setWeapon(kind, len) {
     if (this.weapon) this.root.remove(this.weapon);
@@ -245,13 +396,12 @@ export class Figure {
     this.weapon = new THREE.Mesh(weaponGeo(kind, len, this.style), this.mat); this.weapon.matrixAutoUpdate = false; this.weapon.castShadow = true; this.weapon.frustumCulled = false;
     this.root.add(this.weapon);
   }
-  addScarf(col) {
-    this.scarf = []; this.scarfMesh = new THREE.InstancedMesh(scarfGeo, scarfMat(col), 9); this.scarfMesh.frustumCulled = false; this.scarfMesh.castShadow = true;
-    for (let i = 0; i < 10; i++) this.scarf.push({ p: new V3(), o: new V3(), init: false });
-  }
-  addTo(scene) { this.scene = scene; scene.add(this.root); if (this.scarfMesh) scene.add(this.scarfMesh); return this; }
-  dispose() { if (this.rag) this.rag.free(); for (const q of this.stumps) q.free(); this.stumps = []; if (this.root.parent) this.root.parent.remove(this.root); if (this.scarfMesh && this.scarfMesh.parent) this.scarfMesh.parent.remove(this.scarfMesh); this.mat.dispose(); }
-  set visible(v) { this.root.visible = v; if (this.scarfMesh) this.scarfMesh.visible = v; }
+  addTo(scene) { this.scene = scene; scene.add(this.root); for (const q of this.strands) scene.add(q.mesh); return this; }
+  dispose() { if (this.rag) this.rag.free(); for (const q of this.stumps) q.free(); this.stumps = []; if (this.root.parent) this.root.parent.remove(this.root); for (const q of this.strands) q.free(); this.mat.dispose(); }
+  set visible(v) { this.root.visible = v; this.showStrands(v); }
+  showStrands(v) { for (const q of this.strands) q.mesh.visible = v; }
+  // hair and cloth, for the living and the dead. fade: 0 whole, 1 gone
+  sway(dt, world = null, fade = 0) { for (const q of this.strands) q.update(dt, this, world, fade); }
   get visible() { return this.root.visible; }
   flash(r, g, b, a) { this.mat.u.uFlash.value.set(r, g, b, a); }
   // weapon targets, in the figure's own space around its shoulders
@@ -315,23 +465,12 @@ export class Figure {
     }
     if (this.style.skirt) this.m.thR.visible = this.m.thL.visible = this.m.shR.visible = this.m.shL.visible = false; // the skirt covers them
     this.place(); for (const q of this.stumps) q.put(_m.multiplyMatrices(this.root.matrix, q.m.matrix));
-    if (this.scarf) this.updateScarf(dt);
+    this.sway(dt);
   }
   place() { _q.setFromAxisAngle(_a.set(0, 1, 0), this.yaw + this.spin); this.root.matrix.compose(this.pos, _q, _s.set(this.s, this.s, this.s)); this.root.matrixWorldNeedsUpdate = true; }
   world(name, out) { return out.copy(this.j[name]).applyMatrix4(this.root.matrix); }
   // blade root and tip in world space
   blade(outA, outB) { const l = this.wlen; outA.set(0, l * 0.1, 0).applyMatrix4(this.weapon.matrix).applyMatrix4(this.root.matrix); outB.set(0, l + (this.wkind === 'spear' ? 0.34 : 0), 0).applyMatrix4(this.weapon.matrix).applyMatrix4(this.root.matrix); }
-  updateScarf(dt) {
-    const S = this.scarf, n = Math.min(3, Math.ceil(dt / 0.012)), h = dt / n || 0.001; if (this.rag) _p.copy(this.rag.p.neck.p); else this.world('neck', _p); _p.y += 0.02 * this.s; const back = _c.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)).multiplyScalar(0.09 * this.s); _p.add(back);
-    if (!S[0].init || S[0].p.distanceToSquared(_p) > 4) for (const q of S) { q.p.copy(_p); q.o.copy(_p); q.init = true; }
-    const w = U.uWind.value;
-    for (let k = 0; k < n; k++) {
-      S[0].p.copy(_p);
-      for (let i = 1; i < S.length; i++) { const q = S[i]; _a.subVectors(q.p, q.o).multiplyScalar(0.94); q.o.copy(q.p); q.p.add(_a); q.p.y -= 5.5 * h * h; q.p.x += (w.x * 4 + Math.sin(this.t * 5 + i) * 1.6) * h * h * 1.5; q.p.z += (w.z * 4 + Math.cos(this.t * 4.3 + i * 0.8) * 1.6) * h * h * 1.5; }
-      for (let i = 1; i < S.length; i++) { _a.subVectors(S[i].p, S[i - 1].p); const d = _a.length() || 1e-3; S[i].p.copy(S[i - 1].p).addScaledVector(_a, (0.095 * this.s) / d); }
-    }
-    for (let i = 0; i < 9; i++) { seg(_m, S[i].p, S[i + 1].p, _z.set(0.3, 0, 1).clone(), 1); this.scarfMesh.setMatrixAt(i, _m); } this.scarfMesh.instanceMatrix.needsUpdate = true;
-  }
   /* Open a wound where a blade struck: p and dir in world space, len half its length. It is stored in the space of the
    * nearest part, a little proud of the surface, so it moves with the body and bleeds down from there. */
   wound(p, dir, len = 0.15, soak = 0.09) {
@@ -352,8 +491,34 @@ export class Figure {
   ragdoll(vel, spin = 1) { if (this.style.skirt) this.m.thR.visible = this.m.thL.visible = this.m.shR.visible = this.m.shL.visible = true; this.rag = new Ragdoll(this, vel, spin); return this.rag; }
 }
 const SHAPE = { hips: [0.165, -0.16, 0.1, 0.03], chest: [0.175, 0, 0.33, 0], head: [0.105, 0.06, 0.28, 0], ua: [0.06, -0.26, 0, 0.02], fa: [0.05, -0.24, 0, 0.03], th: [0.105, -0.42, -0.02, 0.01], sh: [0.07, -0.38, -0.02, 0.01] }; // radius, bottom, top, reluctance
-const scarfGeo = (() => { const b = new GB(); b.mat('#ffffff', 0.9).box(0.075, 0.115, 0.008, 0, -0.05, 0, 0, 0, 0, 0.003); return b.build(); })();
-const scarfMats = new Map();
-function scarfMat(c) { let m = scarfMats.get(c); if (!m) { m = uber({ rim: 0.5 }); m.u.uTint.value.set(c); scarfMats.set(c, m); } return m; }
+// ---------- hair and cloth: a chain of points pinned to one part of the body, with a tube of hair or a band of cloth run through it ----------
+const strandMats = new Map();
+function strandMat(c, hair) { const id = c + hair; let m = strandMats.get(id); if (!m) { m = uber({ rim: hair ? 0.7 : 0.5, side: hair ? THREE.FrontSide : THREE.DoubleSide }); m.u.uTint.value.set(c); strandMats.set(id, m); } return m; }
+class Strand {
+  constructor(part, o, col) {
+    this.part = part; this.at = new V3(...o.at); this.dir = o.dir ? new V3(...o.dir).normalize().multiplyScalar(o.l * 0.8) : null; this.l = o.l; this.g = o.g; this.w = o.w || 1; this.n = o.n; this.t = Math.random() * 10; this.live = false;
+    const hair = !!o.dir, R = (this.R = hair ? 14 : 6), M = o.n * 2 + 1, g = tubeGeo(M, R, hair ? 0.6 : 0), a = []; for (let i = 0; i < M * R; i++) a.push(hair ? 0.38 : 0.9, 0, 0); g.setAttribute('aRM', new THREE.Float32BufferAttribute(a, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(M * R * 2), 2)); for (const k of ['position', 'normal']) g.attributes[k].setUsage(THREE.DynamicDrawUsage);
+    this.mesh = new THREE.Mesh(g, strandMat(col, hair)); this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.q = Array.from({ length: o.n + 1 }, () => ({ p: new V3(), o: new V3() })); this.pts = Array.from({ length: M }, () => new V3());
+  }
+  update(dt, f, world, fade) {
+    const S = this.q, s = f.s, n = Math.min(3, Math.ceil(dt / 0.012)), h = dt / n || 0.001, l = this.l * s, w = U.uWind.value, air = this.dir ? 0.6 : 1.5; this.t += dt; _m.multiplyMatrices(f.root.matrix, f.m[this.part].matrix); const pin = _p.copy(this.at).applyMatrix4(_m), out = this.dir ? _c.copy(this.dir).applyMatrix4(_m).sub(_x.setFromMatrixPosition(_m)).add(pin) : null;
+    if (!this.live || S[0].p.distanceToSquared(pin) > 4) { S.forEach((q, i) => { q.p.copy(pin); if (out) q.p.addScaledVector(_a.subVectors(out, pin), Math.min(i, 2)); q.p.y -= Math.max(0, i - (out ? 1 : 0)) * l * 0.95; q.o.copy(q.p); }); this.live = true; }
+    const R = f.rag, top = R ? R.p.neck && _y.copy(R.p.neck.p) : f.world('neck', _y), low = R ? R.p.hip && _z.copy(R.p.hip.p) : f.world('hip', _z), r = 0.135 * s * f.k; if (top && low) _z.sub(_y); const ll = top && low ? _z.lengthSq() || 1 : 0;
+    for (let k = 0; k < n; k++) {
+      S[0].p.copy(pin);
+      for (let i = 1; i < S.length; i++) { const q = S[i]; _a.subVectors(q.p, q.o).multiplyScalar(0.94); q.o.copy(q.p); q.p.add(_a); q.p.y -= this.g * h * h; q.p.x += (w.x * 4 + Math.sin(this.t * 5 + i) * 1.6) * h * h * air; q.p.z += (w.z * 4 + Math.cos(this.t * 4.3 + i * 0.8) * 1.6) * h * h * air; }
+      if (out) S[1].p.lerp(out, 0.6);
+      for (let i = 1; i < S.length; i++) {
+        const q = S[i].p; if (ll) { const u = clamp(_a.subVectors(q, _y).dot(_z) / ll, 0, 1); _b.copy(_y).addScaledVector(_z, u); _a.subVectors(q, _b); const d = _a.length(); if (d < r && d > 1e-4) { q.addScaledVector(_a, (r - d) / d); S[i].o.addScaledVector(_a, (r - d) / d); } } // never through the back it lies on
+        if (world) { const g = world.groundAt(q.x, q.z, q.y + 0.5) + 0.02; if (q.y < g) { q.y = g; S[i].o.lerp(q, 0.5); } }
+        _a.subVectors(q, S[i - 1].p); const d = _a.length() || 1e-3; q.copy(S[i - 1].p).addScaledVector(_a, l / d);
+      }
+    }
+    this.pts.forEach((p, i) => { const j = i >> 1; if (i & 1) p.lerpVectors(S[j].p, S[j + 1].p, 0.5); else { p.copy(S[j].p); if (j && j < S.length - 1) p.multiplyScalar(0.5).addScaledVector(S[j - 1].p, 0.25).addScaledVector(S[j + 1].p, 0.25); } }); // rounds the corners off
+    const g = this.mesh.geometry.attributes, k = s * this.w * (1 - fade), hair = !!this.dir, W = hair ? (u) => (0.017 + 0.021 * Math.sin(Math.min(1, u * 2.4) * 1.57)) * (1 - u ** 2.4) * k : () => 0.04 * k; tube(g.position.array, g.normal.array, this.pts, this.R, W, hair ? (u) => W(u) * 0.78 : () => 0.004 * k, F2, hair ? 1.1 : 0); g.position.needsUpdate = g.normal.needsUpdate = true;
+  }
+  free() { if (this.mesh.parent) this.mesh.parent.remove(this.mesh); this.mesh.geometry.dispose(); }
+}
+const F2 = new V3(0.3, 0, 1).normalize();
 
 export { seg, ik, angDiff, Gfx };

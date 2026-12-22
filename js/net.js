@@ -17,7 +17,7 @@ import { G } from './state.js';
 const RELAY_PORT = 8787, V3 = THREE.Vector3, PI = Math.PI, a_ = new V3(), b_ = new V3();
 const TAUNTS_PVP = ['Is that all?', 'Bonk.', 'Get noodled.', 'Skill issue.', 'Honor? Never heard of it.', 'HIYAAA!', 'Come here!', 'GG', 'Nice try.', 'Again!'];
 const F = { dead: 1, inv: 2, block: 4, stun: 8, broken: 16, frenzy: 32, ground: 64, ripo: 128 }, ACT = { slash: 1, charge: 2, iai: 3, kick: 4, rec: 5, thrust: 6 };
-export const playerStyle = (col) => (col ? Object.assign({}, STYLES.player, { band: col, cord: col }) : STYLES.player);
+export const playerStyle = (col, fem) => { const s = fem ? STYLES.playerF : STYLES.player; return col ? Object.assign({}, s, { band: col, cord: col }) : s; };
 const r2 = (v) => Math.round(v * 100) / 100;
 
 // How far a rival's clock is from ours along one route, and how unevenly their packets arrive on it.
@@ -32,13 +32,13 @@ class Timing {
 
 export class Remote {
   constructor(id) {
-    Object.assign(this, { id, isRemote: true, snaps: [], ready: false, pos: new V3(), vel: new V3(), raw: new V3(), yaw: 0, yawV: 0, pitch: 0, r: 0.36, h: 1.75, hp: 5, fl: 0, cracks: 0, act: 0, at: 0, rho: 0, flash: 0, rt: 0, delay: 30, away: false, ping: 0 });
+    Object.assign(this, { id, isRemote: true, snaps: [], ready: false, pos: new V3(), vel: new V3(), raw: new V3(), yaw: 0, yawV: 0, pitch: 0, r: 0.36, h: 1.75, hp: 5, fl: 0, cracks: 0, fem: false, act: 0, at: 0, rho: 0, flash: 0, rt: 0, delay: 30, away: false, ping: 0 });
     this.routes = { direct: new Timing(), relay: new Timing() }; this.route = 'relay'; this.trail = new Trail('#ffe8d8', 0.1, 26); Gfx.scene.add(this.trail.mesh);
   }
   get info() { return Net.roster.get(this.id); } get name() { const i = this.info; return i ? i.name : '???'; } get color() { const i = this.info; return i ? i.color : '#fff'; }
   get dead() { return !this.ready || !!(this.fl & F.dead); } get broken() { return !!(this.fl & F.broken); }
   dispose() { if (this.fig) this.fig.dispose(); this.fig = null; this.trail.dispose(); }
-  body() { if (this.fig) return; this.fig = new Figure('player', { style: playerStyle(this.color), gkey: 'player' + this.color, weapon: 'katana', wlen: this.broken ? 0.4 : 0.76 }).addTo(Gfx.scene); this.wasBroken = this.broken; }
+  body() { if (this.fig) return; this.fig = new Figure('player', { style: playerStyle(this.color, this.fem), gkey: (this.fem ? 'playerF' : 'player') + this.color, weapon: 'katana', wlen: this.broken ? 0.4 : 0.76 }).addTo(Gfx.scene); this.wasBroken = this.broken; }
   push(s, route) {
     const now = performance.now(), T = this.routes[route]; T.add(now, s.ts); if (s.pg) this.ping = s.pg;
     if (route === 'direct') this.route = 'direct'; else if (this.route === 'direct') { if (now - this.routes.direct.last < 400) return; this.route = 'relay'; } // the relay only counts once the direct line has gone quiet
@@ -59,7 +59,7 @@ export class Remote {
     const S = this.snaps; if (!S.length || !G.world) return; if (this.flash > 0) this.flash -= dt; const T = this.routes[this.route]; if (T.off === null) return;
     const want = clamp(T.jitter + 3, 5, 60); this.delay += (want - this.delay) * damp(want > this.delay ? 12 : 1.5, dt); const rt = this.rt = now - T.off - this.delay, c = this.sample(rt); this.away = now - T.last > 2500;
     if (!this.ready || this.pos.distanceToSquared(this.raw) > 9) { this.pos.copy(this.raw); this.yaw = this.rawYaw; } else { const k = damp(26, dt); this.pos.addScaledVector(this.vel, dt).lerp(this.raw, k); this.yaw += this.yawV * dt; this.yaw += angDiff(this.yaw, this.rawYaw) * damp(34, dt); } this.pitch = this.rawPitch || 0;
-    const was = this.fl; this.hp = c.hp; this.fl = c.fl; this.cracks = c.bk || 0; this.fin = c.fi; const n = c.n | 0; if (n !== this.n) { this.n = n; if (c.ak === 1 || c.ak === 6) Sound.at(this.pos, 'air', 0.9); else if (c.ak === 3) Sound.at(this.pos, 'iai', 0.8); else if (c.ak === 2) Sound.at(this.pos, 'sheathe'); } this.act = c.ak | 0; this.at = (c.at || 0) + clamp(rt - c.ts, -60, 140) / 1000; this.rho = c.ar || 0; const ic = c.ic || 0; if (ic >= 1 && this.ic < 1) { Sound.at(this.pos, 'charged'); FX.glint(a_.set(this.pos.x, this.pos.y + 1, this.pos.z), '#ffe08a', 1.2); } this.ic = ic; this.ready = true;
+    const was = this.fl; if (!!c.bd !== this.fem) { this.fem = !!c.bd; if (this.fig) this.fig.dispose(); this.fig = null; } this.hp = c.hp; this.fl = c.fl; this.cracks = c.bk || 0; this.fin = c.fi; const n = c.n | 0; if (n !== this.n) { this.n = n; if (c.ak === 1 || c.ak === 6) Sound.at(this.pos, 'air', 0.9); else if (c.ak === 3) Sound.at(this.pos, 'iai', 0.8); else if (c.ak === 2) Sound.at(this.pos, 'sheathe'); } this.act = c.ak | 0; this.at = (c.at || 0) + clamp(rt - c.ts, -60, 140) / 1000; this.rho = c.ar || 0; const ic = c.ic || 0; if (ic >= 1 && this.ic < 1) { Sound.at(this.pos, 'charged'); FX.glint(a_.set(this.pos.x, this.pos.y + 1, this.pos.z), '#ffe08a', 1.2); } this.ic = ic; this.ready = true;
     if (this.fl & F.dead) { if (!(was & F.dead) || this.fig) this.fall(c); return; } this.body(); if (this.broken !== this.wasBroken) { this.wasBroken = this.broken; this.fig.setWeapon('katana', this.broken ? 0.4 : 0.76); } this.pose(dt);
   }
   fall(c) { if (!this.fig) return; const v = this.vel.clone().multiplyScalar(0.6); v.y = Math.max(v.y, 2.5); const rag = this.fig.ragdoll(v, 1.2), p = a_.set(this.pos.x, this.pos.y + 1.2, this.pos.z).clone(), cut = c.cm && rag.sever(c.cm, new V3(rand(-2, 2), rand(3, 5), rand(-2, 2))); FX.blood(p, cut ? 74 : 44, new V3(rand(-1, 1), 0.6, rand(-1, 1)), 6.5); if (cut) FX.gibs(p, c.cm === 'waist' ? 12 : 5, null, 3.2, 0.04); else if (rag.by.chest) rag.wound(rag.by.chest, new V3(0.03, 0.24, -0.1), new V3(0, 0.5, -1), 0.9, 4.5); rag.twitch = 2; G.corpses.push({ fig: this.fig, rag, t: 0, s: 1 }); this.fig = null; Sound.at(p, cut ? (c.cm === 'waist' ? 'bisect' : 'sever') : 'flesh', cut ? 1 : 3); if (c.cm === 'head' && cut) Sound.at(p, 'gurgle', 0.8); else Sound.voice(this, cut ? 'agony' : 'dying', p, { vol: 0.95, rev: 0.12 }); }
@@ -137,8 +137,8 @@ export const Net = {
     }
   },
   onKill(m) {
-    const v = this.nameOf(m.victim), k = m.killer ? this.nameOf(m.killer) : null, col = m.killer === this.id ? '#ffe14a' : m.victim === this.id ? '#ff8080' : '#fff'; if (k) this.say(`${k}  ⚔  ${v}`, col); else this.say(`${v} ${m.cause === 'spikes' ? 'found the spikes' : 'fell into the abyss'}`, col);
-    if (m.killer === this.id && G.player && !G.player.dead) { G.player.onKill(); FX.text(null, pick(['KILL', 'SLAIN', 'IPPON']), '#ffe14a', 34, { font: 'mincho', y: 0.16 }); Sound.shing(); } if (m.victim === this.id) G.killedBy = k;
+    const v = this.nameOf(m.victim), k = m.killer ? this.nameOf(m.killer) : null, col = m.killer === this.id ? '#ffe14a' : m.victim === this.id ? '#ff8080' : '#fff'; if (k) this.say(m.cause === 'fall' || m.cause === 'lava' ? `${k}  drove  ${v}  over the edge` : `${k}  ⚔  ${v}`, col); else this.say(`${v} ${m.cause === 'spikes' ? 'found the spikes' : 'fell into the abyss'}`, col);
+    if (m.killer === this.id && G.player && !G.player.dead) { G.player.onKill(); FX.text(null, m.cause === 'fall' || m.cause === 'lava' ? 'RING OUT' : pick(['KILL', 'SLAIN', 'IPPON']), '#ffe14a', 34, { font: 'mincho', y: 0.16 }); Sound.shing(); } if (m.victim === this.id) { G.killedBy = k; G.killedHow = m.cause; }
   },
   land(m) { // a rival's blow arrives
     const P = G.player, r = this.remotes.get(m.from); if (!P || P.dead || !r) return; if (m.t === 'kick') { const y = clamp(+m.kx || 0, -800, 800) / 800 * PI, p = a_.set(P.pos.x, P.pos.y + 1, P.pos.z).clone(); if (P.shove(-Math.sin(y) * 10, 3.4, -Math.cos(y) * 10, { name: r.name, id: r.id })) FX.smoke(p, 4, '#cfc8bc', 0.4, 0.4, 0.4); return; }
@@ -149,7 +149,7 @@ export const Net = {
     if (!this.link || !this.id && !this.tries || !p) return; const now = performance.now(), A = p.act, ak = A ? ACT[A.k] || 0 : 0; if (A !== this.lastA) { this.lastA = A; if (A) this.seq = ((this.seq || 0) + 1) & 65535; }
     const fl = (p.dead ? F.dead : 0) | (p.invuln > 0 || p.dashI > 0 ? F.inv : 0) | (p.blocking ? F.block : 0) | (p.stun > 0 || p.down > 0 ? F.stun : 0) | (p.broken ? F.broken : 0) | (p.frenzyT > 0 ? F.frenzy : 0) | (p.body.grounded ? F.ground : 0) | (p.riposte > 0 ? F.ripo : 0), L = this.last, still = L && !A && Math.abs(p.pos.x - L.p[0]) + Math.abs(p.pos.y - L.p[1]) + Math.abs(p.pos.z - L.p[2]) < 0.03 && Math.abs(p.yaw - L.yw) < 0.01 && fl === L.fl && p.hp === L.hp, urgent = L && (L.fl !== fl || L.n !== (this.seq || 0) || L.hp !== p.hp);
     const ids = this.rivals(); if (!ids.length) return; const since = now - this.sendT, gap = still ? 100 : urgent ? 4 : clamp(ids.length * 5.5, 14, 33); if (since < gap) return; this.sendT = now;
-    const s = { ts: Math.round(now * 10) / 10, p: [r2(p.pos.x), r2(p.pos.y), r2(p.pos.z)], v: [r2(p.vel.x), r2(p.vel.y), r2(p.vel.z)], yw: Math.round(p.yaw * 1000) / 1000, pt: r2(p.pitch), hp: Math.max(0, p.hp), fl, ak, n: this.seq || 0, pg: this.ping }; if (A) { s.at = Math.round(A.t * 1000) / 1000; if (A.k === 'slash') { s.ar = r2(A.rho); if (A.fin) s.fi = 1; } if (A.k === 'charge') s.ic = r2(A.c); } if (p.cracks) s.bk = p.cracks; if (p.dead && p.severed) s.cm = p.severed; this.last = s;
+    const s = { ts: Math.round(now * 10) / 10, p: [r2(p.pos.x), r2(p.pos.y), r2(p.pos.z)], v: [r2(p.vel.x), r2(p.vel.y), r2(p.vel.z)], yw: Math.round(p.yaw * 1000) / 1000, pt: r2(p.pitch), hp: Math.max(0, p.hp), fl, ak, n: this.seq || 0, pg: this.ping }; if (A) { s.at = Math.round(A.t * 1000) / 1000; if (A.k === 'slash') { s.ar = r2(A.rho); if (A.fin) s.fi = 1; } if (A.k === 'charge') s.ic = r2(A.c); } if (p.fem) s.bd = 1; if (p.cracks) s.bk = p.cracks; if (p.dead && p.severed) s.cm = p.severed; this.last = s;
     const due = urgent || now - (this.relayT || 0) >= (still ? 120 : 31); if (this.link.snap(s, ids, due) && due) this.relayT = now;
   },
   taunt() { const now = performance.now(); if (!this.connected || !G.player || G.player.dead || now - (this.tauntAt || -9999) < 900) return; this.tauntAt = now; const i = Math.floor(Math.random() * TAUNTS_PVP.length); this.tell({ t: 'say', i }); G.player.tauntT = 0.9; FX.text(null, TAUNTS_PVP[i], '#fff', 16, { bubble: true, life: 1.4, y: 0.2 }); },
@@ -162,7 +162,7 @@ export const Net = {
       if (q && q.away) word('away', x - 58 * S, y + S, 11, 'rgba(255,255,255,0.6)', { al: 'right', w: 700, o: 0 }); else if (ms) word(`${line ? '⇄ ' : ''}${ms} ms`, x - 58 * S, y + S, 11, tint(ms), { al: 'right', w: 700, o: 0 }); word(`${r.kills} / ${r.deaths}`, x - 6 * S, y + S, 13.5, '#fff', { al: 'right', w: 700, o: 0 }); y += 25 * S;
     }
     if (this.tries) { word('Connection lost. Reconnecting…', x, y + 6 * S, 13, '#ff9a80', { al: 'right', w: 700 }); y += 22 * S; } y += 8 * S; for (const f of this.feed) { c.globalAlpha = Math.min(1, f.t); word(f.text, x, y, 13.5, f.col, { al: 'right', w: 700 }); y += 20 * S; } c.globalAlpha = 1;
-    const P = G.player; if (P.dead) { word(G.killedBy ? `SLAIN BY ${G.killedBy.toUpperCase()}` : 'DEFEATED', W / 2, H * 0.42, 40, '#ff6a5a', { f: '"Shippori Mincho B1", serif', ls: 4 }); word(`Back in ${Math.max(1, Math.ceil(2.6 - P.deadT))}`, W / 2, H * 0.42 + 44 * S, 16, '#fff'); }
+    const P = G.player; if (P.dead) { word(!G.killedBy ? 'DEFEATED' : G.killedHow === 'fall' || G.killedHow === 'lava' ? `${G.killedBy.toUpperCase()} TAKES THE KILL` : `SLAIN BY ${G.killedBy.toUpperCase()}`, W / 2, H * 0.42, 40, '#ff6a5a', { f: '"Shippori Mincho B1", serif', ls: 4 }); word(`Back in ${Math.max(1, Math.ceil(2.6 - P.deadT))}`, W / 2, H * 0.42 + 44 * S, 16, '#fff'); }
     if (this.over) { const w = this.roster.get(this.over.winner); word(w ? `${w.name.toUpperCase()} WINS THE DUEL` : 'DUEL OVER', W / 2, H * 0.24, 46, w ? w.color : '#fff', { f: '"Shippori Mincho B1", serif', ls: 4 }); word(`Next duel in ${Math.max(1, Math.ceil(this.over.t))}`, W / 2, H * 0.24 + 46 * S, 16, '#fff'); } else if (L.length < 2) word('Waiting for a rival. Share the room code.', W / 2, H * 0.34, 16, 'rgba(255,255,255,0.8)');
   },
 };

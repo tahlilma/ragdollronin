@@ -67,7 +67,7 @@ export class Spring {
 }
 
 // ---------- persisted preferences ----------
-const DEFAULTS = { gore: true, sens: 1, fov: 92, quality: 'auto', shake: 1, invertY: false, direct: 'friends', ink: 1, music: 0.75, sfx: 1, keys: {} };
+const DEFAULTS = { gore: true, sens: 1, fov: 92, quality: 'auto', shake: 1, invertY: false, direct: 'friends', ink: 1, music: 0.75, sfx: 1, body: 'm', keys: {} }; // body: who you play, m or f. A look and a voice, nothing else
 export const Settings = Object.assign({}, DEFAULTS, {
   save() { try { const o = {}; for (const k in DEFAULTS) o[k] = this[k]; localStorage.setItem('rr3-settings', JSON.stringify(o)); } catch (e) { /* storage blocked */ } },
 });
