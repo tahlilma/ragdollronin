@@ -1,1044 +1,226 @@
-'use strict';
-// ================================================================== Boss base
-class Boss extends Actor {
-  constructor(x, y, w, h) {
-    super(x, y, w, h);
-    this.isBoss = true; this.p2 = false; this.lastAtk = ''; this.spd = 1; this.phaseLine = 'Enough.';
+// The five who hold the seals. Every move is a small script: warn, commit, leave an opening.
+import * as THREE from 'three';
+import { TAU, clamp, lerp, rand, pick, smooth, damp, angDiff, easeOut, easeIn, yawOf } from './util.js';
+import { Gfx, uber } from './gfx.js';
+import { GB } from './geo.js';
+import { basisQ } from './figure.js';
+import { FX } from './fx.js';
+import { Sound } from './audio.js';
+import { Music } from './music.js';
+import { G } from './state.js';
+import { Foe } from './enemies.js';
+import { Shot, Shock, Mark, Tornado, aimBallistic } from './projectiles.js';
+
+const V3 = THREE.Vector3, PI = Math.PI, a_ = new V3(), b_ = new V3(), c_ = new V3(), d_ = new V3(), q_ = new THREE.Quaternion(), m_ = new THREE.Matrix4(), eu = new THREE.Euler(0, 0, 0, 'YXZ'), ONE = new V3(1, 1, 1);
+const geos = {}; const geo = (k, f) => geos[k] || (geos[k] = (() => { const b = new GB(); f(b); return b.build(); })());
+const feathers = (p, n, col = '#1a1c2a') => { for (let i = 0; i < n; i++) { const q = FX.nor.add(); q.p.copy(p).add(a_.set(rand(-0.6, 0.6), rand(-0.6, 0.6), rand(-0.6, 0.6))); q.v.set(rand(-3, 3), rand(0, 3.5), rand(-3, 3)); q.c.set(col); q.k = 4; q.s0 = q.s1 = rand(0.12, 0.26); q.life = rand(1.2, 2.6); q.drag = 2.4; q.g = 2; q.vr = rand(-5, 5); q.rot = rand(0, 6); q.turb = 2; } };
+
+class Boss extends Foe {
+  constructor(key, x, z, yaw, A, T) { super(key, x, z, yaw, { T, aware: true }); this.boss = true; this.A = A || { x, z, r: 16, y: this.pos.y }; this.bound = { x: this.A.x, z: this.A.z, r: this.A.r - 0.5 }; this.title = T.title; this.kanji = T.kanji; this.started = false; this.inv = false; this.p2 = false; this.lastMove = ''; }
+  get S() { return (this.T.S || 1) * (this.p2 ? 1.2 : 1); }
+  *brain() {
+    if (!this.started) yield* this.intro(); this.free();
+    while (true) { yield; if (this.P.dead) { this.set('near'); this.ps = { k: 'low' }; continue; } if (this.hp <= this.maxHp / 2 && !this.p2) { yield* this.phase(); continue; } if (!this.next) yield* this.breathe(rand(...(this.T.rest || [0.45, 1])) / this.S); if (this.P.dead) continue; const m = this.next || this.choose(); this.next = null; this.chip = 0; this.lastMove = m; yield* this[m](); this.atk = null; }
   }
-  get S() { return this.spd * (this.p2 ? 1.25 : 1); }
-  pickAtk(o) {
-    let a = pick(o);
-    if (a === this.lastAtk) a = pick(o);
-    if (a === this.lastAtk) a = pick(o);
-    this.lastAtk = a;
-    return a;
+  *intro() { while (G.bossIntro > 0 || !this.started) { this.ps = { k: 'low' }; yield; } }
+  choose() { let m, i = 0; const o = this.moves(this.flat()); if (G.force && this[G.force]) return G.force; do { m = pick(o); } while (m === this.lastMove && i++ < 3); return m; }
+  *breathe(t) { while (t > 0) { const dt = yield; t -= dt; if (this.P.dead) return; if (this.state !== 'near') this.set('near'); this.ps = { k: 'idle' }; this.face(dt, 7); const d = this.flat(); this.circle(d); if (d > this.T.hold + 3) t += dt * 0.5; } }
+  *phase() { // half dead, and only now annoyed
+    this.free(); this.inv = true; this.set('phase'); if (G.boss === this) Music.phase(2); FX.text(a_.set(this.pos.x, this.pos.y + this.h + 0.5, this.pos.z), this.T.line2, '#fff', 19, { bubble: true, life: 2, vy: 0.1 }); this.roar(); G.shake(0.6); FX.ring(a_.copy(this.pos).setY(this.pos.y + 0.1), 0.5, 8, this.T.aura, 0.8, { k: 2 }); if (this.flat() < 5) { const d = yawOf(this.P.pos.x - this.pos.x, this.P.pos.z - this.pos.z); this.P.shove(-Math.sin(d) * 9, 3, -Math.cos(d) * 9); } let t = 0; while (t < 1.7) { const dt = yield; t += dt; this.ps = { k: 'wind', rho: -PI / 2, u: 1 }; this.o.lean = -0.15; this.face(dt, 3); this.burn(dt, 60); } this.p2 = true; this.inv = false; this.tempo = this.S;
   }
-  takeHit(dmg, dx, dy, hx, hy, speed, proj) {
-    super.takeHit(dmg, dx, dy, hx, hy, speed, proj);
-    if (!this.dead && !this.p2 && this.hp <= this.maxHp / 2 && this.state !== 'phase') this.enterPhase();
-  }
-  enterPhase() {
-    this.setState('phase');
-    this.hittable = false;
-    for (const b of this.blades) { b.active = false; b.cancelled = true; }
-    G.shake(12); FX.ring(this.x, this.y, 10, 260, '#ff6060', 0.6, 6);
-    FX.text(this.x, this.y - this.h / 2 - 30, this.phaseLine, '#ffffff', 16, { bubble: true, life: 1.6, vy: -20 });
-    this.phaseSound();
-  }
-  phaseSound() { Sound.roar(); }
-  kicked(dir) { this.vx += dir * 160; } // bosses barely budge
-  die(vx, vy) {
-    if (this.dead) return;
-    this.dead = true; this.remove = true;
-    G.addCorpse(this, vx * 0.5, Math.min(vy, -500) * 0.6);
-    FX.blood(this.x, this.y, 70, vx || 1, vy || -1, this.bloodCol);
-    if (Math.hypot(G.player.x - this.x, G.player.y - this.y) < 260) FX.screenSplat(5, this.bloodCol);
-    FX.ring(this.x, this.y, 20, 400, '#ffffff', 0.8, 8);
-    Sound.gong(); G.slowmo(0.2, 1.6); G.shake(18);
-    G.onBossDefeated(this);
-  }
+  roar() { if (this.T.beast) Sound.roar(); else { this.voice('cry', { vol: 1, rate: 0.92, rev: 0.35 }); Sound.at(this.pos, 'boom', 0.5); } } burn(dt, n = 26) { if (Math.random() < n * dt) FX.aura(a_.set(this.pos.x, this.pos.y + 0.2, this.pos.z), this.T.aura, this.r * 1.4, 1); }
+  update(dt) { super.update(dt); if (this.p2 && !this.dead) this.burn(dt); }
+  physics(dt) { if (this.fly && this.hoverY !== undefined && this.knock <= 0) this.want.y = clamp((G.world.height(this.pos.x, this.pos.z) + this.hoverY + Math.sin(this.t * 1.9) * 0.1 - this.pos.y) * 4.5, -15, 11); super.physics(dt); }
+  takeCut(h) { if (this.inv && !this.dead) { FX.spark(h.p, 14, h.dir, 1, 6, this.T.aura); Sound.at(this.pos, 'block', 0.8); return 'miss'; } const calm = this.state === 'near', r = super.takeCut(h); if (calm && r === 'hit' && !h.crit && h.kind === 'slash' && this.state === 'near') this.chipped(); return r; }
+  // chopping at a boss that is only catching its breath: the second cut gets an answer. Real openings come from parries, dodges and recoveries
+  chipped() { this.chip = (this.chip || 0) + 1; if (this.chip < 2 || !this.T.answer) return; this.next = pick(this.T.answer); if (!this[this.next] || (this.next === 'takeOff' && this.fly)) this.next = null; this.go(this.brain()); }
+  onHurt(h, exec) { if (exec) { this.go(this.stagger(1.1)); return; } if (this.hp <= this.maxHp / 2 && !this.p2 && this.state !== 'stagger') { this.go(this.brain()); } }
+  takeKick(d) { if (this.dead || this.inv) return; this.vel.addScaledVector(d, 2.2 / (this.T.mass || 1)); this.fig.hitP += 0.2; if (this.state === 'guard') { FX.text(a_.set(this.pos.x, this.pos.y + this.h, this.pos.z), 'GUARD BROKEN', '#ffd0a0', 20); this.go(this.stagger(0.9)); } }
+  // everything within r of a point
+  area(p, r, s) { const P = this.P; if (Math.hypot(P.pos.x - p.x, P.pos.z - p.z) > r + P.r || Math.abs(P.pos.y - p.y) > (s.tall || 1.7)) return 'whiff'; return P.receive({ x: this.pos.x, z: this.pos.z, name: this.name2, src: s.unblock ? null : this, ...s }); }
+  get name2() { return this.T.killer || this.name; }
+  land(a) { const n = this.name; this.name = this.name2; const r = super.land(a); this.name = n; return r; }
+  clampA(p, m = 1.5) { const dx = p.x - this.A.x, dz = p.z - this.A.z, d = Math.hypot(dx, dz), R = this.A.r - m; if (d > R) { p.x = this.A.x + (dx / d) * R; p.z = this.A.z + (dz / d) * R; } return p; }
+  die(h) { if (this.dead) return; h = { ...h, dmg: Math.max(3, h.dmg) }; super.die(h); const c = G.corpses[G.corpses.length - 1]; if (c) c.keep = true; G.stop(0.16); G.slowmo(0.14, 1.7); G.shake(0.9); G.flash(0.35, '#fff4e0'); FX.ring(a_.copy(this.pos).setY(this.pos.y + 0.15), 0.5, 13, '#ffe8c8', 1.1, { k: 2 }); FX.blood(h.p, 90, h.dir.clone(), 8); FX.lensBlood(6); G.onBossDefeated(this); }
 }
 
-// ================================================================== Ronin / Shogun
-const RONIN_COMBO = [
-  { from: -2.5, to: 1.2, w: 0.42, d: 0.13, lunge: 220 },
-  { from: 1.2, to: -1.8, w: 0.24, d: 0.12, lunge: 180 },
-  { from: -0.35, to: 0.05, w: 0.32, d: 0.16, lunge: 780, thrust: true },
-];
-
+// ================================================================== Kaito, and the Shogun who learned from the same master
+const DUEL = { a: { rho: PI + 0.6, wind: 0.5, act: 0.13, rec: 0.28, range: 2.2, start: 3.1, lunge: 10 }, b: { rho: 0.1, wind: 0.3, act: 0.13, rec: 0.3, range: 2.2, start: 3.4, lunge: 8, arc: 1 }, c: { thrust: true, wind: 0.44, act: 0.15, rec: 0.75, range: 2.7, start: 4.4, lunge: 14, arc: 0.4 }, d: { rho: -PI / 2, wind: 0.58, act: 0.12, rec: 0.75, range: 2.3, start: 3.6, lunge: 11, dmg: 2 }, low: { rho: PI, wind: 0.92, act: 0.2, rec: 0.7, range: 3, start: 3.6, lunge: 6, dmg: 2, arc: 2, unblock: true, low: true, heavy: true } };
 class Ronin extends Boss {
-  constructor(x, gy, cfg = {}) {
-    const s = cfg.s || 1.15;
-    super(x, gy - 27 * s, 24 * s, 54 * s);
-    this.s = s; this.cfg = cfg;
-    this.name = cfg.name || 'KAITO'; this.title = cfg.title || 'the Wandering Blade'; this.kanji = cfg.kanji || '浪人';
-    this.hp = this.maxHp = cfg.hp || 44; this.spd = cfg.spd || 1;
-    this.style = cfg.style || STYLES.ronin;
-    this.bladeLen = cfg.bladeLen || 78;
-    this.breakAt = cfg.rain ? 5 : 4;
-    this.phaseLine = cfg.phaseLine || 'Enough games.';
-    this.blade = mkBlade({ r: 3.5, dmg: 1 }); this.blades = [this.blade];
-    this.la = 1.2; this.reach = 0; this.crouch = 0; this.combo = 0; this.recT = 0.6; this.stagT = 1;
-    this.dashN = 0; this.glinted = false; this.thrown = false; this.glow = null;
-    this.hand = { x, y: gy }; this.wang = 0;
-    this.setState('intro');
+  constructor(x, z, yaw, A, T) { super(T.style, x, z, yaw, A, T); }
+  *intro() { let drawn = false; while (G.bossIntro > 0 || !this.started) { if (G.bossIntro < 1.1 && !drawn) { drawn = true; Sound.shing(); FX.glint(this.bladeTip(new V3()), '#ffffff', 1.4); } this.ps = { k: drawn ? 'idle' : 'low' }; yield; } }
+  moves(d) { const o = d < 4.5 ? ['threeCut', 'threeCut', 'twoCut', 'counterStance', 'backStep', 'iai'] : ['iai', 'iai', 'backStep', 'threeCut']; if (this.p2) o.push('waves', 'twoCut'); if (this.T.rain) { o.push('rain', 'lowCut'); if (d > 7) o.push('rain'); } return o; }
+  *threeCut() { const { a, b, c } = DUEL; yield* this.engage({ ...a, next: { ...b, next: c } }); }
+  *twoCut() { const { a, b, d } = DUEL; yield* this.engage({ ...b, wind: 0.48, next: this.p2 ? { ...a, wind: 0.3, next: d } : { ...d, wind: 0.5 } }); }
+  *lowCut() { yield* this.engage(DUEL.low); }
+  // sheathe, glint, and arrive
+  *iai() {
+    const n = this.p2 ? (this.T.rain ? 3 : 2) : 1; for (let i = 0; i < n; i++) {
+      this.set('wind'); this.atk = {}; if (!i) Sound.at(this.pos, 'sheathe'); const W = (i ? 0.44 : 0.86) / this.S; let t = 0, told = false; while (t < W) { const dt = yield; t += dt; if (W - t > 0.08) this.face(dt, 12); this.ps = { k: 'custom', wr: 15, f: (f, o) => { f.aimAt([-0.17, -0.42, 0.12], [-0.35, -0.25, -0.9], [0, 0.9, -0.3]); o.crouch = 0.6; o.lean = 0.35; o.twist = 0.6; } }; const travel = this.flat() / 38; if (!told && t > W + travel - 0.4) { told = true; this.tell(false); } if (Math.random() < 20 * dt) FX.glow(a_.set(this.pos.x, this.pos.y + 0.9, this.pos.z), 0.2, '#cfe8ff', 0.25, 2); }
+      if (this.P.dead) return; this.set('strike'); Sound.at(this.pos, 'iai', 0.9); this.ghost = 0.6; const y = this.yaw, from = this.pos.clone().setY(this.pos.y + 1.15), len = this.flat() + 3.4; let gone = 0, hit = false; t = 0; const f = new V3(-Math.sin(y), 0, -Math.cos(y));
+      while (gone < len && t < 0.6) { const dt = yield; t += dt; gone += 38 * dt; this.want.copy(f).multiplyScalar(38); this.vel.copy(this.want); this.ps = { k: 'cut', rho: 0.08, u: clamp(gone / len, 0, 1), live: true }; this.o.lean = 0.5; this.o.crouch = 0.45; if (!hit) { const dx = this.P.pos.x - this.pos.x, dz = this.P.pos.z - this.pos.z; if (Math.hypot(dx, dz) < 1.55 && Math.abs(this.P.pos.y - this.pos.y) < 1.5) { hit = true; const r = this.P.receive({ src: this, x: this.pos.x, z: this.pos.z, dmg: 2, heavy: true, name: this.name2, kb: 6 }); if (r === 'perfect' || r === 'clash') return; } } if (this.body.hitWall) break; }
+      this.vel.multiplyScalar(0.12); this.ghost = 0; FX.streak(from, this.pos.clone().setY(this.pos.y + 1.15), 0.07, '#d8f0ff', 0.35, 6); if (i < n - 1) { let u = 0; while (u < 0.12) { const dt = yield; u += dt; this.face(dt, 22); this.ps = { k: 'follow', rho: 0.08, u: 1 }; } }
+    } this.set('rec'); let t = 0; while (t < 0.85 / this.S) { const dt = yield; t += dt; this.ps = { k: 'follow', rho: 0.08, u: 1 }; this.o.crouch = 0.35; if (t > 0.5) this.face(dt, 5); }
   }
-  update(dt) {
-    this.base(dt);
-    const p = G.player, dx = p.x - this.x, adx = Math.abs(dx), S = this.S;
-    const face = () => { this.facing = dx >= 0 ? 1 : -1; };
-    let tla = -0.5, lsp = 14, move = 0, mspd = 0, ctrl = true;
-    this.blade.active = false; this.glow = null; this.crouch = 0; this.reach = 0; this.lean = 0.05;
-    switch (this.state) {
-      case 'intro': face(); tla = 1.2; if (this.st > 1.6) this.setState('idle'); break;
-      case 'phase':
-        tla = -1.57; lsp = 6; this.glow = '#ff4040';
-        if (Math.random() < 0.4) FX.fire(this.x + rand(-20, 20), this.y + rand(-30, 30), 1, '#ff5040');
-        if (this.st > 1.6) { this.p2 = true; this.hittable = true; this.setState('idle'); }
-        break;
-      case 'idle':
-        face(); tla = -0.5; this.resetBlade();
-        if (adx > 170) { move = this.facing; mspd = 120 * S; }
-        if (this.st > 0.5 / S) this.choose();
-        break;
-      case 'iaiW': {
-        const w = (this.dashN > 0 ? 0.36 : 0.78) / S;
-        tla = 2.7; lsp = 10; this.crouch = 8;
-        if (this.st < w * 0.6) face();
-        if (!this.glinted && this.st > w - 0.32) { this.glinted = true; FX.glint(this.pose.head.x + this.facing * 12, this.pose.head.y + 4, '#ffffff', 40); Sound.shing(); }
-        if (this.st >= w) {
-          startSwing(this.blade); this.blade.guardBreak = true;
-          const A = G.level.arena;
-          this.dashTo = clamp(p.x + this.facing * 240, (A.c0 + 2) * T, (A.c1 - 3) * T);
-          if (Math.abs(this.dashTo - this.x) < 200) this.dashTo = this.x + this.facing * 240;
-          this.setState('iai'); Sound.dash();
-        }
-        break;
-      }
-      case 'iai': {
-        ctrl = false; tla = 0.05; lsp = 40; this.reach = 6; this.lean = 0.4;
-        this.vx = this.facing * 1450 * Math.min(1.25, S);
-        this.blade.active = true;
-        if (Math.random() < 0.6) FX.dust(this.x, this.footY(), 1, 'rgba(255,255,255,0.4)', 40);
-        const done = (this.facing > 0 ? this.x >= this.dashTo : this.x <= this.dashTo) || this.hitWall !== 0 || this.st > 0.7;
-        if (done) {
-          this.vx = this.facing * 250; this.blade.guardBreak = false; this.dashN++;
-          const maxD = this.p2 ? (this.cfg.rain ? 3 : 2) : 1;
-          if (this.dashN < maxD) { this.facing = -this.facing; this.glinted = false; this.setState('iaiW'); }
-          else { this.dashN = 0; this.recT = 0.75 / S; this.setState('recover'); }
-        }
-        break;
-      }
-      case 'chase':
-        face(); tla = -0.6; move = this.facing; mspd = 330 * S;
-        if (adx < 95 || this.st > 1.2) { this.combo = 0; this.setState('cW'); }
-        break;
-      case 'cW': {
-        const q = RONIN_COMBO[this.combo];
-        tla = q.from; lsp = 18;
-        if (this.combo === 0 || this.st < 0.08) face();
-        if (this.st >= q.w / S) { startSwing(this.blade); this.la = q.from; Sound.swing(); this.setState('c'); }
-        break;
-      }
-      case 'c': {
-        ctrl = false;
-        const q = RONIN_COMBO[this.combo], k = Math.min(1, this.st / q.d);
-        tla = null; this.la = lerp(q.from, q.to, easeOut(k)); this.blade.active = true; this.lean = 0.3;
-        if (q.thrust) this.reach = 6 * k;
-        this.vx = this.st < q.d * 0.7 ? this.facing * q.lunge : this.vx * 0.9;
-        if (k >= 1) {
-          this.combo++;
-          if (this.combo < RONIN_COMBO.length) this.setState('cW');
-          else { this.recT = 0.8 / S; this.setState('recover'); }
-        }
-        break;
-      }
-      case 'counter':
-        face(); tla = 0.25; lsp = 18; this.glow = '#5fd0ff'; this.crouch = 4;
-        if (Math.random() < 0.8) FX.fire(this.x + rand(-26, 26) * this.s, this.y + rand(-10, 30) * this.s, 1, '#5fd0ff', 50);
-        if (this.st > 1.5) this.setState('idle');
-        break;
-      case 'counterCut': {
-        ctrl = false;
-        const d = 0.24, k = Math.min(1, this.st / d);
-        tla = null; this.la = lerp(-3.1, 2.3, easeOut(k)); this.blade.active = true; this.reach = 6; this.glow = '#5fd0ff'; this.lean = 0.35;
-        this.vx = this.st < 0.12 ? this.facing * 650 : this.vx * 0.85;
-        if (k >= 1) { this.resetBlade(); this.recT = 0.55; this.setState('recover'); }
-        break;
-      }
-      case 'jumpBack':
-        ctrl = false; tla = -1.2;
-        if (!this.thrown && this.vy > -80) { this.thrown = true; this.throwStars(); }
-        if (this.grounded && this.st > 0.25) { this.vx = 0; this.setState('idle'); }
-        break;
-      case 'waveW':
-        face(); tla = -2.4; lsp = 12;
-        if (this.st > 0.5 / S) { startSwing(this.blade); this.la = -2.4; this.setState('wave'); Sound.swing(); }
-        break;
-      case 'wave': {
-        ctrl = false;
-        const k = Math.min(1, this.st / 0.12);
-        tla = null; this.la = lerp(-2.4, 1.0, easeOut(k)); this.blade.active = true;
-        if (k >= 1) {
-          G.projectiles.push(new Projectile('wave', this.x + this.facing * 34, this.footY() - 28, this.facing * 650, 0, { r: 18, shooter: this, life: 3, src: this.name + "'s slash wave" }));
-          if (this.cfg.rain) G.projectiles.push(new Projectile('wave', this.x - this.facing * 34, this.footY() - 28, -this.facing * 650, 0, { r: 18, shooter: this, life: 3, src: this.name + "'s slash wave" }));
-          this.recT = 0.5 / S; this.setState('recover');
-        }
-        break;
-      }
-      case 'rainW':
-        face(); tla = -1.57; lsp = 8; this.glow = '#ff5050';
-        if (this.st > 0.8 && !this.thrown) { this.thrown = true; this.arrowRain(); }
-        if (this.st > 1.2) this.setState('idle');
-        break;
-      case 'recover': tla = 1.0; lsp = 8; if (this.st > this.recT) this.setState('idle'); break;
-      case 'stagger': tla = 1.5; lsp = 4; this.crouch = 7; if (this.st > this.stagT) this.setState('idle'); break;
-    }
-    if (tla !== null) this.la += (tla - this.la) * Math.min(1, dt * lsp);
-    if (ctrl) this.vx = approach(this.vx, move * mspd, (this.grounded ? 1600 : 400) * dt);
-    this.physics(dt);
-    this.phase += Math.abs(this.vx) * dt * 0.045;
-    // weapon geometry
-    const sh = this.shoulder(), s = this.s;
-    const rr = (15 + this.reach) * s;
-    const wa = keepAboveGround(this.facing > 0 ? this.la : Math.PI - this.la, sh.y, rr + this.bladeLen, this.footY());
-    const c = Math.cos(wa), sn = Math.sin(wa);
-    const hx = sh.x + c * rr, hy = sh.y + sn * rr;
-    this.hand.x = hx; this.hand.y = hy; this.wang = wa;
-    setBlade(this.blade, hx + c * 9 * s, hy + sn * 9 * s, hx + c * this.bladeLen, hy + sn * this.bladeLen);
-    bladeAttack(this, this.blade);
-    const hip = this.pose.hip;
-    standPose(this.pose, {
-      x: this.x, footY: this.footY(), facing: this.facing, s, phase: this.phase,
-      run: this.grounded ? Math.min(1.2, Math.abs(this.vx) / 200) : 0, air: !this.grounded, vy: this.vy,
-      lean: this.lean, crouch: this.crouch, hF: this.hand,
-      hB: this.state === 'iaiW' ? { x: hip.x + this.facing * 5 * s, y: hip.y - 2 * s } : { x: hx - c * 6 * s, y: hy - sn * 6 * s },
-    });
+  // blue means do not hit him
+  *counterStance() {
+    this.set('counter'); this.badge = { s: '構', sub: "DON'T STRIKE", col: '#7fe0ff' }; Sound.stance(); FX.text(a_.set(this.pos.x, this.pos.y + this.h + 1.5, this.pos.z), 'COUNTER STANCE', '#7fe0ff', 24, { font: 'mincho', life: 1.1 }); let t = 0, rt = 0; const T = 2; while (t < T) { const dt = yield; t += dt; rt -= dt; this.face(dt, 12); this.ps = { k: 'custom', wr: 16, f: (f, o) => { f.aimAt([0.06, 0.02, 0.4], [-0.05, 0.99, 0.08], [0, 0, 1]); o.crouch = 0.28; o.twist = 0; } }; if (rt <= 0) { rt = 0.3; FX.ring(a_.copy(this.pos).setY(this.pos.y + 0.12), 3, 0.5, '#4fc8ff', 0.45, { k: 2.4, w: 0.1 }); } if (Math.random() < 90 * dt) FX.aura(a_.set(this.pos.x, this.pos.y, this.pos.z), '#4fc8ff', 0.7, 1); if (Math.random() < 14 * dt) FX.light(a_.set(this.pos.x, this.pos.y + 1.2, this.pos.z), 9, '#4fc8ff', 0.3); if (this.flat() < 7) G.edge('#0a4a78', 0.42); if (this.flat() > 5) this.walk(this.P.pos.x - this.pos.x, this.P.pos.z - this.pos.z, 1.3); } this.badge = null;
   }
-  choose() {
-    const adx = Math.abs(G.player.x - this.x);
-    const o = adx < 230 ? ['chase', 'chase', 'counter', 'jumpBack', 'iai'] : ['iai', 'iai', 'jumpBack', 'chase'];
-    if (this.p2) o.push('waveW', 'iai');
-    if (this.cfg.rain) o.push('rainW', adx > 300 ? 'rainW' : 'chase');
-    let a = this.pickAtk(o);
-    if (['counter', 'iai', 'chase', 'jumpBack', 'waveW', 'rainW'].includes(G.devForce)) a = G.devForce;
-    if (a === 'iai') { this.dashN = 0; this.glinted = false; this.setState('iaiW'); }
-    else if (a === 'jumpBack') { this.vy = -700; this.vx = -this.facing * 380; this.thrown = false; this.setState('jumpBack'); }
-    else if (a === 'rainW') { this.thrown = false; this.setState('rainW'); }
-    else if (a === 'counter') this.onCounterStart();
-    else this.setState(a);
-  }
-  onCounterStart() {
-    this.setState('counter');
-    Sound.stance();
-    FX.ring(this.x, this.y, 10, 160 * this.s, '#5fd0ff', 0.5, 5);
-    FX.ring(this.x, this.footY(), 4, 120 * this.s, '#bff2ff', 0.4, 3);
-    FX.text(this.x, this.y - this.h / 2 - 96 * this.s, 'COUNTER STANCE', '#7fe0ff', 20, { life: 1.1, vy: -14 });
-  }
-  throwStars() {
-    const p = G.player, n = this.p2 ? 5 : 3, sh = this.shoulder();
-    const base = Math.atan2(p.y - 8 - sh.y, p.x - sh.x);
-    for (let i = 0; i < n; i++) {
-      const a = base + (i - (n - 1) / 2) * 0.2;
-      G.projectiles.push(new Projectile('shuriken', sh.x, sh.y, Math.cos(a) * 640, Math.sin(a) * 640, { r: 7, shooter: this, src: this.name + "'s shuriken" }));
-    }
-    Sound.shoot();
-  }
-  arrowRain() {
-    const A = G.level.arena, x0 = (A.c0 + 2) * T, x1 = (A.c1 - 3) * T, gy = A.top * T;
-    const xs = [G.player.x, G.player.x + rand(-70, 70)];
-    for (let i = 0; i < (this.p2 ? 11 : 8); i++) xs.push(rand(x0, x1));
-    xs.forEach((x, i) => G.projectiles.push(makeMarker(x, gy, 0.9 + i * 0.06, (m) => {
-      G.projectiles.push(new Projectile('arrow', m.x, G.viewTop - 40, rand(-20, 20), 1000, { grav: 300, src: 'the arrow rain', life: 3 }));
-    })));
-    Sound.shing();
-    FX.text(this.x, this.y - this.h / 2 - 30, 'ARCHERS!', '#fff', 15, { bubble: true, life: 1.2, vy: -20 });
-  }
-  triggerCounter() {
-    this.facing = G.player.x >= this.x ? 1 : -1;
-    startSwing(this.blade); this.blade.dmg = this.broken ? 1 : 2; this.blade.parryable = false; this.blade.guardBreak = true; this.la = -3.1;
-    this.setState('counterCut');
-    Sound.counterCut(); Sound.clang(1);
-    FX.text(this.x, this.y - this.h / 2 - 26, 'COUNTER!', '#5fd0ff', 26);
-    FX.glint(this.hand.x, this.hand.y, '#5fd0ff', 48);
-    FX.ring(this.x, this.y, 10, 200 * this.s, '#5fd0ff', 0.4, 6);
-    G.flash = Math.max(G.flash, 0.18); G.zoomKick = Math.max(G.zoomKick, 0.05);
-    G.slowmo(0.4, 0.25);
-  }
-  // the stance has to be unmissable: danger circle on the ground, aura, light pillars, outline, warning badge
-  drawCounterStance(ctx) {
-    const t = G.time, pulse = 0.5 + 0.5 * Math.sin(t * 16), s = this.s;
-    const gy = this.footY(), R = 30 * s + this.bladeLen + 24;
-    G.edgeTint = `rgba(70,190,255,${0.16 + pulse * 0.08})`;
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.save();
-    ctx.translate(this.x, gy); ctx.scale(1, 0.22);
-    const zg = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
-    zg.addColorStop(0, 'rgba(95,208,255,0.05)'); zg.addColorStop(0.75, `rgba(95,208,255,${0.18 + pulse * 0.12})`); zg.addColorStop(1, 'rgba(95,208,255,0)');
-    ctx.fillStyle = zg; ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.fill();
-    ctx.strokeStyle = `rgba(140,225,255,${0.6 + pulse * 0.4})`; ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.stroke();
-    ctx.setLineDash([18, 14]); ctx.lineDashOffset = -t * 120; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(0, 0, R * 0.72, 0, TAU); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
-    const ar = this.h * 1.2;
-    const ag = ctx.createRadialGradient(this.x, this.y, 8, this.x, this.y, ar);
-    ag.addColorStop(0, `rgba(95,208,255,${0.4 + pulse * 0.25})`); ag.addColorStop(1, 'rgba(95,208,255,0)');
-    ctx.fillStyle = ag; ctx.fillRect(this.x - ar, this.y - ar, ar * 2, ar * 2);
-    for (let i = 0; i < 7; i++) {
-      const ph = (t * 1.4 + i / 7) % 1, px = this.x + Math.sin(i * 2.3) * R * 0.8;
-      ctx.fillStyle = `rgba(160,235,255,${(1 - ph) * 0.6})`;
-      ctx.fillRect(px - 1.5, gy - ph * 140 * s - 26, 3, 26);
-    }
-    ctx.restore();
-  }
-  drawCounterBadge(ctx) {
-    const pulse = 0.5 + 0.5 * Math.sin(G.time * 16), s = this.s;
-    const bx = this.pose.head.x, by = this.pose.head.y - 46 * s - Math.sin(G.time * 4) * 3;
-    ctx.save();
-    ctx.shadowColor = '#5fd0ff'; ctx.shadowBlur = 20;
-    ctx.fillStyle = 'rgba(6,28,42,0.88)'; ctx.strokeStyle = '#8fe6ff'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(bx, by, 19 + pulse * 3, 0, TAU); ctx.fill(); ctx.stroke();
-    ctx.shadowBlur = 0;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#d8f6ff'; ctx.font = '800 24px "Shippori Mincho B1", serif';
-    ctx.fillText('構', bx, by + 1);
-    ctx.font = '900 12px "Zen Kaku Gothic New", system-ui, sans-serif';
-    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.7)';
-    ctx.strokeText('COUNTER - DON\'T STRIKE', bx, by + 34); ctx.fillStyle = '#8fe6ff'; ctx.fillText('COUNTER - DON\'T STRIKE', bx, by + 34);
-    ctx.restore();
-  }
-  takeHit(dmg, dx, dy, hx, hy, speed, proj) {
-    if (this.state === 'counter' && !proj) { this.triggerCounter(); FX.spark(hx, hy, 14, null, TAU, 500, '#bff6ff'); return; }
-    super.takeHit(dmg, dx, dy, hx, hy, speed, proj);
-  }
-  onGuardHit() { if (this.state === 'counter') this.triggerCounter(); }
-  // the answer to the counter stance: you can't cut him, but you can kick him off balance
-  kicked(dir) {
-    if (this.state === 'counter') {
-      this.vx = dir * 380; this.stagT = 1.2; this.setState('stagger');
-      FX.text(this.x, this.y - this.h / 2 - 30, 'GUARD BROKEN!', '#ffd76a', 22);
-      FX.ring(this.x, this.y, 10, 160, '#ffd76a', 0.4, 5);
-      G.slowmo(0.3, 0.3);
-    } else this.vx += dir * 200;
-  }
-  resetBlade() { this.blade.dmg = 1; this.blade.parryable = true; this.blade.guardBreak = false; }
-  onShatter() {
-    this.resetBlade(); this.dashN = 0; this.stagT = 2.2; this.setState('stagger');
-    FX.text(this.x, this.y - this.h / 2 - 70, this.cfg.rain ? 'IMPOSSIBLE...' : 'My blade...!', '#fff', 14, { bubble: true, life: 1.6, vy: -20 });
-  }
-  onParried() { this.resetBlade(); this.dashN = 0; this.stagT = 1.1; this.vx = -this.facing * 300; this.setState('stagger'); }
-  onBlocked() { this.resetBlade(); this.dashN = 0; this.recT = 0.45; this.setState('recover'); }
-  draw(ctx) {
-    this.drawShadow(ctx);
-    const countering = this.state === 'counter';
-    if (countering) this.drawCounterStance(ctx);
-    if (this.state === 'counterCut') {
-      // big blue crescent following the counter-cut
-      const sh = this.shoulder(), R = (21 * this.s + this.bladeLen) * 0.85;
-      const a0 = this.facing > 0 ? -3.1 : Math.PI + 3.1;
-      ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = 'rgba(120,220,255,0.55)'; ctx.lineWidth = 22; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.arc(sh.x, sh.y, R, a0, this.wang, this.facing < 0); ctx.stroke();
-      ctx.strokeStyle = 'rgba(230,250,255,0.8)'; ctx.lineWidth = 6;
-      ctx.beginPath(); ctx.arc(sh.x, sh.y, R, a0, this.wang, this.facing < 0); ctx.stroke();
-      ctx.restore();
-    }
-    if (this.p2) {
-      ctx.globalCompositeOperation = 'lighter';
-      const gr = ctx.createRadialGradient(this.x, this.y, 4, this.x, this.y, this.h);
-      gr.addColorStop(0, 'rgba(255,40,40,0.25)'); gr.addColorStop(1, 'rgba(255,40,40,0)');
-      ctx.fillStyle = gr; ctx.fillRect(this.x - this.h, this.y - this.h, this.h * 2, this.h * 2);
-      ctx.globalCompositeOperation = 'source-over';
-    }
-    if (countering) {
-      // glowing blue silhouette outline
-      const blue = solidStyle(this.style, '#7fe0ff');
-      ctx.save(); ctx.globalAlpha = 0.55 + 0.45 * Math.sin(G.time * 16) * 0.5 + 0.2;
-      for (const [ox, oy] of [[-2.5, 0], [2.5, 0], [0, -2.5], [0, 2.5]]) {
-        ctx.save(); ctx.translate(ox, oy); figBody(ctx, this.pose, blue, this.facing, true, 0, null); ctx.restore();
-      }
-      ctx.restore();
-    }
-    drawFigure(ctx, this.pose, this.style, this.facing, this.flash > 0);
-    drawKatana(ctx, this.hand.x, this.hand.y, this.wang, this.bladeLen, this.s, this.style, this.glow);
-    drawCracks(ctx, this.hand.x, this.hand.y, this.wang, this.bladeLen, this.cracks, this.broken, this.s);
-    if (countering) this.drawCounterBadge(ctx);
-    if (this.state === 'stagger') drawStars(ctx, this.pose.head.x, this.pose.head.y - 16 * this.s, G.time, 14);
-  }
+  glowF(f) { if (this.state === 'counter') f.flash(0.02, 0.3, 1, 0.5 + 0.18 * Math.sin(this.t * 16)); else f.flash(1, 1, 1, 0); }
+  takeCut(h) { if (this.state === 'counter' && h.kind !== 'shot' && !this.dead) { const p = this.bladeTip(new V3()).lerp(h.p, 0.6); FX.parryBurst(p, 0.8, '#7fdcff'); Sound.counterCut(); G.slowmo(0.45, 0.2); this.badge = null; this.go(this.counterCut()); return 'guard'; } return super.takeCut(h); }
+  *counterCut() { FX.text(a_.set(this.pos.x, this.pos.y + this.h + 0.3, this.pos.z), 'COUNTER', '#7fe0ff', 32, { font: 'mincho' }); if (this.trail) this.trail.u.uCol.value.set('#7fdcff'); yield* this.attack({ rho: PI + 0.2, wind: 0.34, act: 0.14, rec: 0.6, range: 3, start: 4, lunge: 14, arc: 1.2, dmg: 2, heavy: true, unblock: true, turn: 20 }); if (this.trail) this.trail.u.uCol.value.set('#ffe0d0'); }
+  takeKick(d, P) { if (this.state === 'counter') { this.badge = null; this.vel.addScaledVector(d, 6); this.knock = 0.2; FX.text(a_.set(this.pos.x, this.pos.y + this.h + 0.3, this.pos.z), 'STANCE BROKEN', '#ffd76a', 28, { font: 'mincho' }); FX.ring(a_.copy(this.pos).setY(this.pos.y + 1), 0.2, 2.4, '#ffd76a', 0.35, { bill: true }); G.slowmo(0.35, 0.3); this.go(this.stagger(1.5)); return; } super.takeKick(d, P); }
+  onParried(s, p) { this.badge = null; this.ghost = 0; super.onParried(s, p); }
+  // leap away and answer with steel
+  *backStep() { const f = this.fwd(-1).clone(); const e = this.clampA(a_.copy(this.pos).addScaledVector(f, 6)); if (Math.hypot(e.x - this.pos.x, e.z - this.pos.z) < 3) f.set(f.z, 0, -f.x).multiplyScalar(this.dir); this.vel.set(f.x * 9, 6.4, f.z * 9); this.body.grounded = false; this.knock = 0.6; this.set('evade'); FX.dust(this.pos, 6); let t = 0, thrown = false; while (t < 0.8 && !(t > 0.2 && this.body.grounded)) { const dt = yield; t += dt; this.o.air = true; this.face(dt, 12); this.ps = { k: 'wind', rho: PI, u: 1 }; if (!thrown && t > 0.26) { thrown = true; this.stars(); } } this.knock = 0; if (this.p2) { yield* this.wait(0.25); this.stars(); } if (Math.random() < 0.5) yield* this.iai(); }
+  stars() { const n = this.p2 ? 5 : 3, p = this.pos.clone().setY(this.pos.y + 1.45), q = this.P.centre(new V3()), v = aimBallistic(p, q, 21, 1.5, 0.2), y = yawOf(v.x, v.z), s = Math.hypot(v.x, v.z); FX.glint(p, '#a8e8ff', 0.8); Sound.at(p, 'swing'); for (let i = 0; i < n; i++) { const a = y + (i - (n - 1) / 2) * 0.13; G.shots.push(new Shot('shuriken', p, new V3(-Math.sin(a) * s, v.y, -Math.cos(a) * s), { src: this, name: "a shuriken's edge" })); } }
+  // cuts that keep going after the sword stops
+  *waves() { const n = this.T.rain ? 3 : 2; for (let i = 0; i < n; i++) { const flat = i % 2 === 1, rho = flat ? 0.05 : -PI / 2; this.set('wind'); this.atk = { ranged: true }; let t = 0, told = false; const W = (i ? 0.42 : 0.66) / this.S; while (t < W) { const dt = yield; t += dt; this.face(dt, 12); this.ps = { k: 'wind', rho, u: t / W }; if (!told && t > W - 0.3) { told = true; this.tell(false); } } this.set('strike'); const f = this.fwd().clone(), p = this.pos.clone().addScaledVector(f, 1.1); p.y += 0.95; G.shots.push(new Shot('wave', p, f.multiplyScalar(16.5), { src: this, life: 2.4, roll: flat ? 0 : PI / 2, red: !!this.T.rain, name: 'a cut from ten paces' })); Sound.at(this.pos, 'airBig'); Sound.at(this.pos, 'whoosh', 0.5); t = 0; while (t < 0.16) { t += yield; this.ps = { k: 'cut', rho, u: clamp(t / 0.12, 0, 1), live: true }; } } this.set('rec'); yield* this.wait(0.55 / this.S, () => { this.ps = { k: 'follow', rho: 0, u: 1 }; }); }
+  *rain() { this.set('wind'); this.atk = { ranged: true, unblock: true }; FX.text(a_.set(this.pos.x, this.pos.y + this.h + 0.4, this.pos.z), 'ARCHERS!', '#fff', 20, { bubble: true, life: 1.4 }); Sound.danger(); let t = 0, n = 0; const N = this.p2 ? 13 : 9; while (t < 1.5) { const dt = yield; t += dt; this.ps = { k: 'wind', rho: -PI / 2, u: 1 }; this.face(dt, 5); while (n < N && t > 0.25 + n * 0.085) { const P = this.P, p = n % 3 === 0 ? a_.set(P.pos.x + P.vel.x * 0.35, P.pos.y, P.pos.z + P.vel.z * 0.35) : a_.set(P.pos.x + rand(-5, 5), P.pos.y, P.pos.z + rand(-5, 5)); G.shots.push(new Mark(this.clampA(p, 0.5), { r: 1.25, wait: 0.95, name: 'the rain of arrows' })); n++; } } }
 }
 
-// ================================================================== Oni
+// ================================================================== Goki
 class Oni extends Boss {
-  constructor(x, gy) {
-    const s = 2.6;
-    super(x, gy - 27 * s, 64, 54 * s);
-    this.s = s; this.name = 'GŌKI'; this.title = 'Red Oni of the Pass'; this.kanji = '鬼';
-    this.hp = this.maxHp = 72; this.style = STYLES.oni; this.bloodCol = '#4a0c0c';
-    this.phaseLine = 'GRAAAAAH!!';
-    this.club = mkBlade({ r: 11, dmg: 2, heavy: true }); this.blades = [this.club];
-    this.clubLen = 132; this.curLen = 132; this.la = 0.9; this.crouch = 0; this.lean = 0;
-    this.solidBody = true; this.turnT = 0; this.idleR = 0.4; this.wave2 = -1; this.stuckT = 1; this.recT = 0.6; this.dazeT = 1.6;
-    this.hand = { x, y: gy }; this.wang = 0;
-    this.setState('intro');
+  constructor(x, z, yaw, A, T) { super('oni', x, z, yaw, A, T); this.noSever = false; }
+  *intro() { let r = false; while (G.bossIntro > 0 || !this.started) { if (G.bossIntro < Math.min(G.bossIntroT - 0.5, 3.1) && !r) { r = true; Sound.roar(); G.shake(0.8); } this.ps = r && G.bossIntro > 0.5 ? { k: 'wind', rho: -PI / 2, u: 1 } : { k: 'low' }; if (r) this.o.lean = -0.2; yield; } }
+  moves(d) { const o = d < 5.5 ? ['slam', 'sweep', 'slam', 'stomp', 'boulder'] : ['charge', 'boulder', 'charge', 'slam']; if (this.p2) o.push('leap', 'leap', 'fires'); else if (d > 8) o.push('leap'); return o; }
+  impact(p, k) { p.y = G.world.height(p.x, p.z) + 0.05; Sound.at(p, 'boom', 1.1 * k); G.shakeAt(p, 0.85 * k); FX.dust(p, 14, 2 * k); FX.chunks(a_.copy(p).setY(p.y + 0.3), 14, '#7a6a60', b_.set(0, 4, 0).clone(), 0.2, 5); FX.decal(p.x, p.y, p.z, 3 * k, 2, 1); FX.light(a_.copy(p).setY(p.y + 1), 14, '#ff9a50', 0.25); G.shots.push(new Shock(p, { speed: 10.5 * (0.85 + 0.15 * k), max: 15 * k, name: "Gōki's shockwave" })); }
+  *slam() {
+    yield* this.close(3.6, 1.6); this.set('wind'); this.atk = { unblock: true }; const W = 0.95 / this.S; let t = 0, told = false; while (t < W) { const dt = yield; t += dt; this.ps = { k: 'wind', rho: -PI / 2, u: t / W }; this.o.lean = -0.16; if (W - t > 0.16) this.face(dt, 4.5); if (!told && t > W - 0.5) { told = true; this.tell(true); } }
+    this.set('strike'); Sound.at(this.pos, 'airBig'); t = 0; while (t < 0.14) { t += yield; this.ps = { k: 'cut', rho: -PI / 2, u: easeIn(clamp(t / 0.14, 0, 1)), live: true }; this.o.lean = 0.3; } const p = this.pos.clone().addScaledVector(this.fwd(), 2.7); this.impact(p, 1); this.area(p, 2, { dmg: 2, heavy: true, unblock: true, kb: 10, up: 5 }); this.set('stagger'); const T = this.p2 ? 0.8 : 1.15; t = 0; let again = this.p2; while (t < T) { const dt = yield; t += dt; this.ps = { k: 'cut', rho: -PI / 2, u: 1 }; this.wr = 30; this.o.lean = 0.34; this.o.crouch = 0.35; if (again && t > 0.42) { again = false; this.impact(p, 1.15); } void dt; } this.set('rec'); yield* this.wait(0.25);
   }
-  hurtboxes() { return [{ x: this.x - this.w / 2, y: this.y - this.h / 2 + 8, w: this.w, h: this.h - 8 }]; }
-  phaseSound() { Sound.roar(); }
-  kicked() { FX.text(this.x, this.y - this.h / 2 - 20, 'HAH! TICKLES.', '#ffb0a0', 16); }
-  update(dt) {
-    this.base(dt);
-    const p = G.player, dx = p.x - this.x, adx = Math.abs(dx), S = this.S;
-    let tla = 0.9, lsp = 8, move = 0, mspd = 0, ctrl = true;
-    this.club.active = false; this.crouch = 0; this.lean = 0.05;
-    const gy = this.footY();
-    switch (this.state) {
-      case 'intro':
-        tla = -2.2; lsp = 4;
-        if (this.st > 0.4 && !this.roared) { this.roared = true; Sound.roar(); G.shake(12); }
-        if (this.st > 2.0) this.setState('idle');
-        break;
-      case 'phase':
-        tla = -2.4; this.hittable = false;
-        if (Math.random() < 0.5) FX.smoke(this.x + rand(-30, 30), this.y - 60, 1, 'rgba(255,255,255,0.4)');
-        if (this.st > 1.8) { this.p2 = true; this.hittable = true; this.setState('idle'); }
-        break;
-      case 'idle': {
-        const want = dx >= 0 ? 1 : -1;
-        if (want !== this.facing) { this.turnT += dt; if (this.turnT > 0.25 / S) { this.facing = want; this.turnT = 0; } }
-        else this.turnT = 0;
-        if (adx > 150) { move = this.facing; mspd = 85 * S; }
-        if (this.st > (0.9 + this.idleR) / S) this.choose();
-        break;
-      }
-      case 'slamW':
-        tla = -2.5; lsp = 6; this.lean = -0.15;
-        if (this.st >= 0.85 / S) { startSwing(this.club); this.la = -2.5; this.setState('slam'); Sound.swing(); }
-        break;
-      case 'slam': {
-        ctrl = false;
-        const k = Math.min(1, this.st / 0.13);
-        tla = null; this.la = lerp(-2.5, 0.8, easeIn(k)); this.club.active = true; this.lean = 0.3;
-        if (k >= 1) { this.impact(this.club.bx, 1); this.wave2 = this.p2 ? 0.4 : -1; this.stuckT = this.p2 ? 0.9 : 1.1; this.setState('stuck'); }
-        break;
-      }
-      case 'stuck':
-        tla = 0.8; lsp = 20; this.lean = 0.3; this.crouch = 6;
-        if (this.wave2 > 0) { this.wave2 -= dt; if (this.wave2 <= 0) this.impact(this.club.bx, 1.4); }
-        if (this.st > this.stuckT) this.setState('idle');
-        break;
-      case 'sweepW':
-        tla = 2.7; lsp = 8; this.crouch = 10; this.lean = -0.1;
-        if (this.st >= 0.75 / S) { startSwing(this.club); this.la = 2.7; this.setState('sweep'); Sound.swing(); }
-        break;
-      case 'sweep': {
-        ctrl = false;
-        const k = Math.min(1, this.st / 0.3);
-        tla = null; this.la = lerp(2.7, 0.2, easeOut(k)); this.club.active = true; this.crouch = 10;
-        this.vx = this.facing * 120;
-        if (Math.random() < 0.6) FX.dust(this.club.bx, gy, 1, 'rgba(255,220,180,0.5)', 120);
-        if (k >= 1) { this.recT = 0.7 / S; this.setState('recover'); }
-        break;
-      }
-      case 'chargeW':
-        tla = 0.4; this.crouch = 12; this.lean = 0.35;
-        if (this.st < 0.2) this.facing = dx >= 0 ? 1 : -1;
-        if (Math.random() < 0.3) FX.dust(this.x - this.facing * 20, gy, 1);
-        if (this.st >= 0.85 / S) { startSwing(this.club); this.setState('charge'); Sound.roar(); this.bodyHit = false; }
-        break;
-      case 'charge': {
-        ctrl = false; tla = 0.4; this.crouch = 10; this.lean = 0.45; this.club.active = true;
-        this.vx = this.facing * 640 * Math.min(1.3, S);
-        if (Math.random() < 0.5) FX.dust(this.x - this.facing * 30, gy, 2);
-        if (!this.bodyHit && rectsOverlap(this.hurtboxes()[0], p.hurtbox()) && p.hurt(2, this.facing * 1000, -650, this.name)) this.bodyHit = true;
-        if (this.hitWall) {
-          G.shake(18); Sound.boom(1);
-          FX.debris(this.x + this.facing * 40, this.y - 40, 16, G.level.pal.rockLight);
-          FX.text(this.x, this.y - this.h / 2 - 20, 'BONK', '#ffe14a', 22);
-          this.rockFall(this.p2 ? 6 : 3);
-          this.dazeT = this.p2 ? 1.4 : 1.8; this.vx = -this.facing * 150; this.setState('dazed');
-        } else if (this.st > 2.4) { this.recT = 0.6; this.setState('recover'); }
-        break;
-      }
-      case 'dazed': tla = 1.4; lsp = 4; this.crouch = 8; if (this.st > this.dazeT) this.setState('idle'); break;
-      case 'throwW':
-        tla = -2.3; lsp = 7; this.lean = -0.1;
-        if (this.st >= 0.7 / S) { this.throwRock(); this.recT = 0.6 / S; this.setState('recover'); }
-        break;
-      case 'leapW':
-        tla = -2.0; this.crouch = 16;
-        if (this.st >= 0.5) {
-          this.vy = -1150; this.vx = clamp((p.x - this.x) / 1.15, -700, 700);
-          this.facing = dx >= 0 ? 1 : -1;
-          this.setState('leap'); Sound.roar();
-        }
-        break;
-      case 'leap':
-        ctrl = false; tla = -2.4;
-        if (this.grounded && this.st > 0.2) { this.vx = 0; this.impact(this.x, 1.2); this.stuckT = 0.9; this.setState('stuck'); }
-        break;
-      case 'recover': tla = 0.9; if (this.st > this.recT) this.setState('idle'); break;
-    }
-    if (tla !== null) this.la += (tla - this.la) * Math.min(1, dt * lsp);
-    if (ctrl) this.vx = approach(this.vx, move * mspd, (this.grounded ? 1200 : 300) * dt);
-    this.physics(dt);
-    this.phase += Math.abs(this.vx) * dt * 0.02;
-    // club geometry - the club scrapes along the ground instead of sinking into it
-    const sh = this.shoulder(), s = this.s;
-    const wa = this.facing > 0 ? this.la : Math.PI - this.la;
-    const c = Math.cos(wa), sn = Math.sin(wa);
-    const hx = sh.x + c * 15 * s, hy = sh.y + sn * 15 * s;
-    let len = this.clubLen;
-    if (sn > 0.05) len = Math.min(len, Math.max(50, (gy - 8 - hy) / sn));
-    this.curLen = len;
-    this.hand.x = hx; this.hand.y = hy; this.wang = wa;
-    setBlade(this.club, hx + c * 20, hy + sn * 20, hx + c * len, hy + sn * len);
-    bladeAttack(this, this.club);
-    standPose(this.pose, {
-      x: this.x, footY: gy, facing: this.facing, s, phase: this.phase,
-      run: this.grounded ? Math.min(1.3, Math.abs(this.vx) / 120) : 0, air: !this.grounded, vy: this.vy,
-      lean: this.lean, crouch: this.crouch, hF: this.hand,
-      hB: (this.state === 'slamW' || this.state === 'slam' || this.state === 'sweep' || this.state === 'sweepW' || this.state === 'stuck')
-        ? { x: hx - c * 14, y: hy - sn * 14 }
-        : (this.state === 'throwW' ? { x: sh.x - this.facing * 20, y: sh.y - 34 } : null),
-    });
+  *sweep() { yield* this.close(3.4, 1.5); yield* this.attack({ rho: PI - 0.05, wind: 0.86, act: 0.3, rec: 0.75, range: 3.9, lunge: 4, dmg: 2, heavy: true, unblock: true, arc: 1.7, kb: 13, turn: 4, tall: 1 }); if (this.p2 && Math.random() < 0.6) yield* this.attack({ rho: 0.05, wind: 0.6, act: 0.3, rec: 0.9, range: 3.9, lunge: 4, dmg: 2, heavy: true, unblock: true, arc: 1.7, kb: 13, turn: 4, tall: 1 }); }
+  *stomp() { this.set('wind'); this.atk = { unblock: true }; let t = 0, told = false; while (t < 0.62) { t += yield; this.o.kick = 0.55 * smooth(0, 0.4, t); this.o.lean = -0.1; if (!told) { told = true; this.tell(true); } } this.impact(this.pos.clone().addScaledVector(this.fwd(), 0.6), 0.75); this.area(this.pos, 2.6, { dmg: 1, heavy: true, unblock: true, kb: 12, up: 5 }); yield* this.wait(0.5, () => { this.o.crouch = 0.3; }); }
+  *close(r, T) { let t = 0; while (this.flat() - this.P.r > r && t < T) { const dt = yield; t += dt; this.set('near'); this.ps = { k: 'run' }; this.face(dt, 5); this.walk(this.P.pos.x - this.pos.x, this.P.pos.z - this.pos.z, this.speed * this.S * 1.2); } }
+  // runs until something stops him; make it the wall
+  *charge() {
+    this.set('wind'); this.atk = { unblock: true }; let t = 0, told = false; const W = 0.95 / this.S; while (t < W) { const dt = yield; t += dt; this.face(dt, 7); this.ps = { k: 'ram' }; this.o.lean = 0.35; if (Math.random() < 14 * dt) FX.dust(a_.copy(this.pos).addScaledVector(this.fwd(-1), 0.6), 2, 1.4); if (!told && t > W - 0.55) { told = true; this.tell(true); Sound.roar(); } } this.set('strike'); t = 0; let hit = false, st = 0; const sp = 13.5 * Math.min(1.25, this.S);
+    while (t < 2.6) { const dt = yield; t += dt; const d = clamp(angDiff(this.yaw, this.toP()), -0.85 * dt, 0.85 * dt); if (this.flat() > 2.5) this.yaw += d; const f = this.fwd(); this.vel.x = this.want.x = f.x * sp; this.vel.z = this.want.z = f.z * sp; this.ps = { k: 'ram' }; this.ghost = 0.05; st += dt; if (st > 0.2) { st = 0; Sound.at(this.pos, 'boom', 0.3); G.shakeAt(this.pos, 0.22); FX.dust(this.pos, 5, 1.6); } if (!hit) { const r = this.area(this.pos, 1.5, { dmg: 2, heavy: true, unblock: true, kb: 13, up: 6 }); if (r === 'hit' || r === 'dash') hit = true; }
+      if (Math.hypot(this.pos.x + f.x * 0.9 - this.A.x, this.pos.z + f.z * 0.9 - this.A.z) > this.A.r - 1.7 || this.body.hitWall) { this.ghost = 0; G.shakeAt(this.pos, 0.95); Sound.at(this.pos, 'boom', 1.3); const p = this.pos.clone().addScaledVector(f, 1).setY(this.pos.y + 2); FX.chunks(p, 24, '#7a6a60', f.clone().multiplyScalar(-3), 0.26, 6); FX.smoke(p, 12, '#8a7a6c', 2.4); FX.text(a_.set(this.pos.x, this.pos.y + this.h + 0.3, this.pos.z), 'BONK', '#ffe14a', 38, { font: 'mincho' }); this.vel.set(-f.x * 3, 0, -f.z * 3); if (this.p2) this.spot(5); yield* this.stagger(this.p2 ? 1.7 : 2.2, true); return; } }
+    this.ghost = 0; this.set('rec'); yield* this.wait(0.7);
   }
-  choose() {
-    const adx = Math.abs(G.player.x - this.x);
-    const o = adx < 260 ? ['slamW', 'sweepW', 'slamW', 'throwW', 'chargeW'] : ['chargeW', 'throwW', 'slamW', 'chargeW'];
-    if (this.p2) o.push('leapW', 'leapW');
-    this.idleR = rand(0, 0.6);
-    this.setState(this.pickAtk(o));
+  spot(n) { for (let i = 0; i < n; i++) { const P = this.P, p = i ? a_.set(P.pos.x + rand(-6, 6), P.pos.y, P.pos.z + rand(-6, 6)) : a_.copy(P.pos); G.shots.push(new Mark(this.clampA(p, 0.5), { k: 'fire', r: 1.6, wait: 0.95 + i * 0.12, name: 'the burning ground', col: '#ff6a20' })); } }
+  *fires() { this.set('wind'); this.atk = { ranged: true, unblock: true }; this.tell(true); let t = 0, n = 0; while (t < 1.5) { const dt = yield; t += dt; this.ps = { k: 'wind', rho: -PI / 2, u: 1 }; this.o.lean = -0.2; if (n < 4 && t > 0.3 + n * 0.28) { n++; this.spot(3); } void dt; } }
+  *boulder() {
+    this.set('wind'); this.atk = { ranged: true, unblock: true }; let held = true, t = 0; const at = () => c_.set(this.pos.x, this.pos.y + this.h + 0.55, this.pos.z).addScaledVector(this.fwd(1, d_), -0.2); Sound.at(this.pos, 'crack'); FX.chunks(a_.copy(this.pos).setY(this.pos.y + 0.3), 10, '#7a6a60', b_.set(0, 5, 0).clone(), 0.18, 4);
+    const s = new Shot('boulder', at(), new V3(0, 0, 0.01), { src: this, size: 1.25, name: "Gōki's boulder", life: 8, hold: (q) => { if (!held || this.dead) return false; q.pos.lerp(at(), Math.min(1, q.t * 4)); return true; } }); s.pos.y -= 3; G.shots.push(s); const W = 0.95 / this.S; let told = false; while (t < W) { const dt = yield; t += dt; this.face(dt, 8); this.ps = { k: 'custom', wr: 8, f: (f, o) => { f.aimAt([0.25, -0.1, 0.1], [0.5, 0.4, -0.7], [0, -1, 0]); f.offHand = [-0.12, 0.5, 0]; o.lean = -0.16; } }; if (!told && t > W - 0.4) { told = true; this.tell(true); } }
+    held = false; const v = aimBallistic(s.pos, this.P.centre(new V3()), 19, 12, 0.45); s.vel.copy(v); s.max = v.length(); Sound.at(this.pos, 'airBig'); this.set('rec'); t = 0; while (t < 0.6) { t += yield; this.ps = { k: 'cut', rho: -PI / 2, u: 1 }; this.wr = 10; this.o.lean = 0.3; }
   }
-  impact(x, pw) {
-    const gy = this.footY();
-    Sound.boom(Math.min(1.2, pw * 0.8)); G.shake(13 * pw);
-    FX.debris(x, gy - 4, 14, G.level.pal.rockLight); FX.dust(x, gy, 12, 'rgba(255,220,180,0.5)', 160);
-    FX.ring(x, gy, 10, 120 * pw, '#ffd0a0', 0.4, 4);
-    for (const d of [-1, 1]) {
-      G.projectiles.push(new Projectile('shock', x + d * 20, gy - 15, d * 520 * pw, 0,
-        { deflect: false, w: 34, h: 24 + 14 * pw, groundY: gy, dmg: 1, kb: 300, life: 3, src: "the Oni's shockwave" }));
-    }
+  *leap() {
+    this.set('wind'); this.atk = { unblock: true }; let t = 0; this.tell(true); while (t < 0.55) { const dt = yield; t += dt; this.o.crouch = 0.75; this.o.lean = 0.3; this.face(dt, 9); this.ps = { k: 'wind', rho: -PI / 2, u: t }; } const P = this.P, T = 0.95, to = this.clampA(new V3(P.pos.x + P.vel.x * 0.25, 0, P.pos.z + P.vel.z * 0.25), 2.2); G.shots.push(new Mark(to.clone().setY(this.pos.y), { k: 'none', r: 2.7, wait: T, dmg: 2, name: 'a falling oni', col: '#ff3020' })); Sound.roar(); FX.dust(this.pos, 12, 2);
+    const gy = G.world.height(to.x, to.z) - this.pos.y; this.set('strike'); this.vel.set((to.x - this.pos.x) / T, 0.5 * 21 * T + gy / T, (to.z - this.pos.z) / T); const vx = this.vel.x, vz = this.vel.z; this.body.grounded = false; this.knock = T + 0.1; t = 0; while (t < 1.4 && !(t > 0.3 && this.body.grounded)) { t += yield; this.vel.x = vx; this.vel.z = vz; this.ghost = 0.05; this.ps = { k: 'wind', rho: -PI / 2, u: 1 }; } this.ghost = 0; this.knock = 0; this.vel.set(0, 0, 0); this.impact(this.pos.clone(), 1.15); this.set('stagger'); t = 0; while (t < (this.p2 ? 0.75 : 1)) { t += yield; this.ps = { k: 'cut', rho: -PI / 2, u: 1 }; this.wr = 26; this.o.crouch = 0.5; this.o.lean = 0.35; }
   }
-  rockFall(n) {
-    const A = G.level.arena, x0 = (A.c0 + 2) * T, x1 = (A.c1 - 3) * T, gy = A.top * T;
-    for (let i = 0; i < n; i++) {
-      const x = i === 0 ? clamp(G.player.x, x0, x1) : rand(x0, x1);
-      G.projectiles.push(makeMarker(x, gy, 0.8 + i * 0.18, (m) => {
-        G.projectiles.push(new Projectile('rock', m.x, G.viewTop - 30, 0, 300, { grav: 1400, r: 16, deflect: 'heavy', dmg: 1, shooter: this, src: 'a falling rock' }));
-      }));
-    }
-  }
-  throwRock() {
-    const p = G.player, hx = this.x - this.facing * 10, hy = this.y - 70;
-    const g = 1200, v = Math.max(650, Math.sqrt(g * Math.abs(p.x - hx) * 1.3));
-    const a = ballisticAngle(p.x - hx, p.y - hy, v, g);
-    G.projectiles.push(new Projectile('rock', hx, hy, Math.cos(a) * v, Math.sin(a) * v, { grav: g, r: 18, deflect: 'heavy', dmg: 2, shooter: this, kb: 700, src: "the Oni's boulder" }));
-    Sound.swing();
-  }
-  onHurt(dmg, proj) {
-    if (proj && proj.type === 'rock' && this.state !== 'phase') {
-      this.dazeT = 1.4; this.setState('dazed');
-      FX.text(this.x, this.y - this.h / 2 - 20, 'BONK!', '#ffe14a', 24);
-    }
-  }
-  draw(ctx) {
-    this.drawShadow(ctx);
-    if (this.p2) {
-      ctx.globalCompositeOperation = 'lighter';
-      const gr = ctx.createRadialGradient(this.x, this.y, 10, this.x, this.y, this.h * 0.9);
-      gr.addColorStop(0, 'rgba(255,80,20,0.3)'); gr.addColorStop(1, 'rgba(255,80,20,0)');
-      ctx.fillStyle = gr; ctx.fillRect(this.x - this.h, this.y - this.h, this.h * 2, this.h * 2);
-      ctx.globalCompositeOperation = 'source-over';
-    }
-    drawFigure(ctx, this.pose, this.style, this.facing, this.flash > 0);
-    if (this.state === 'throwW') {
-      ctx.fillStyle = G.level.pal.rockLight;
-      ctx.beginPath(); ctx.arc(this.pose.hB.x, this.pose.hB.y - 12, 18, 0, TAU); ctx.fill();
-    }
-    // kanabo club
-    ctx.save(); ctx.translate(this.hand.x, this.hand.y); ctx.rotate(this.wang);
-    ctx.fillStyle = '#2a1a14'; ctx.fillRect(-14, -4, 34, 8);
-    ctx.fillStyle = this.flash > 0 ? '#fff' : '#3a2c28';
-    ctx.beginPath(); ctx.moveTo(18, -6); ctx.lineTo(this.curLen, -13); ctx.quadraticCurveTo(this.curLen + 8, 0, this.curLen, 13); ctx.lineTo(18, 6); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#c9c2b2';
-    for (let i = 0; i < 6; i++) {
-      const xx = 34 + i * ((this.curLen - 40) / 6);
-      ctx.beginPath(); ctx.arc(xx, -7 - i, 2.5, 0, TAU); ctx.arc(xx + 6, 7 + i, 2.5, 0, TAU); ctx.fill();
-    }
-    if (this.state === 'slamW' || this.state === 'sweepW') {
-      ctx.strokeStyle = `rgba(255,220,120,${0.4 + Math.sin(G.time * 30) * 0.3})`; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(18, -8); ctx.lineTo(this.curLen, -15); ctx.stroke();
-    }
-    ctx.restore();
-    if (this.state === 'dazed') drawStars(ctx, this.pose.head.x, this.pose.head.y - 30, G.time, 26);
-  }
+  takeKick() { if (!this.dead) { FX.text(a_.set(this.pos.x, this.pos.y + this.h + 0.2, this.pos.z), 'HAH! TICKLES.', '#ffb0a0', 18, { bubble: true }); this.fig.hitP += 0.05; } }
 }
 
-// ================================================================== Tengu
+// ================================================================== Karasu
 class Tengu extends Boss {
-  constructor(x, gy) {
-    const s = 1.3;
-    super(x, gy - 220, 30, 54 * s);
-    this.s = s; this.name = 'KARASU'; this.title = 'Tengu of the Crow Peaks'; this.kanji = '天狗';
-    this.hp = this.maxHp = 56; this.style = STYLES.tengu; this.bloodCol = '#1a1a22';
-    this.phaseLine = 'KAAAAAW!!';
-    this.blade = mkBlade({ r: 3.5, dmg: 2 }); this.blades = [this.blade]; this.bladeLen = 76; this.breakAt = 3;
-    this.la = 0.6; this.wing = 0; this.spread = 0; this.hx = x; this.hy = gy - 280;
-    const A = G.level.arena;
-    this.ax0 = (A.c0 + 2) * T + 24; this.ax1 = (A.c1 - 3) * T - 24; this.gy = A.top * T;
-    this.ddx = 0; this.ddy = 1; this.windDir = 1; this.ft = 0; this.hoverT = 1; this.stuckT = 1;
-    this.hand = { x, y: gy }; this.wang = 0;
-    this.setState('intro');
+  constructor(x, z, yaw, A, T) { super('tengu', x, z, yaw, A, T); this.fly = true; this.hoverY = 3.6; this.wingK = 0; this.spread = 1; this.mat2 = uber({ rim: 0.8, detail: 3, tone: 0.35 }); const g = geo('wing', (b) => { b.mat('#15161f', 0.75).rod([0, 0, 0], [0.55, 0.32, 0.06], 0.055, 0.045, 7).rod([0.55, 0.32, 0.06], [1.25, 0.2, 0.12], 0.045, 0.02, 7); for (let i = 0; i < 13; i++) { const u = i / 12, x = lerp(0.12, 1.28, u), y = u < 0.45 ? lerp(0.06, 0.32, u / 0.45) : lerp(0.32, 0.2, (u - 0.45) / 0.55), l = lerp(0.55, 1.15, smooth(0.1, 0.85, u)), a = lerp(0.12, 0.85, u * u); b.mat(i % 2 ? '#1d2030' : '#12131b', 0.6).box(0.13, l, 0.012, x + Math.sin(a) * l * 0.47, y - Math.cos(a) * l * 0.47, 0.05 + i * 0.006, 0, 0, a, 0.006).box(0.012, l * 0.94, 0.02, x + Math.sin(a) * l * 0.47, y - Math.cos(a) * l * 0.47, 0.05 + i * 0.006, 0, 0, a); if (u > 0.12) b.mat('#2a2e42', 0.65).box(0.12, l * 0.42, 0.014, x + Math.sin(a) * l * 0.18, y - Math.cos(a) * l * 0.18, 0.02 + i * 0.006, 0, 0, a, 0.006); } }); this.wings = [1, -1].map((e) => { const q = new THREE.Mesh(g, this.mat2); q.matrixAutoUpdate = false; q.castShadow = true; q.frustumCulled = false; q.userData.e = e; Gfx.scene.add(q); return q; }); this.mat2.side = THREE.DoubleSide; }
+  noWings() { if (this.wings) { for (const w of this.wings) Gfx.scene.remove(w); this.wings = null; this.mat2.dispose(); } }
+  dispose() { this.noWings(); super.dispose(); } die(h) { if (!this.dead) { this.fly = false; feathers(a_.copy(this.pos).setY(this.pos.y + 1.2).clone(), 60); } super.die(h); this.noWings(); }
+  pose(dt) { if (!this.wings && this.dead) return; super.pose(dt); if (!this.wings) return; const air = this.fly || !this.body.grounded; this.spread += ((air ? 1 : 0.12) - this.spread) * damp(8, dt); this.wingK += dt * (air ? (this.vel.y > 1 ? 13 : this.dive_ ? 3 : 8.5) : 2); const p = this.fig.world('neck', a_), f = this.fwd(1, d_); p.addScaledVector(f, -0.13 * this.s); p.y -= 0.1 * this.s; const fl = Math.sin(this.wingK) * 0.55 * this.spread + (this.dive_ ? 0.5 : 0); for (const w of this.wings) { const e = w.userData.e; q_.setFromEuler(eu.set(this.dive_ ? 0.9 : 0.15, this.yaw, 0)); w.matrix.compose(p, q_, b_.set(this.s * e, this.s, this.s)); m_.makeRotationFromEuler(eu.set(0, -lerp(1.15, 0.25, this.spread), lerp(-0.5, 0.18, this.spread) + fl, 'YXZ')); w.matrix.multiply(m_); w.matrixWorld.copy(w.matrix); w.visible = true; } eu.order = 'YXZ'; }
+  *intro() { const T = Math.max(1, G.bossIntroT - 1), y = this.hoverY; this.pos.y += 9; while (G.bossIntro > 0 || !this.started) { this.hoverY = y + 5.4 * smooth(0, 1, (G.bossIntro - 1) / T); this.o.air = true; this.ps = { k: 'low' }; if (Math.random() < 0.1) feathers(a_.copy(this.pos).clone(), 1); yield; } this.hoverY = y; Sound.caw(); }
+  moves(d) { if (!this.fly) return ['duel', 'duel2', 'takeOff']; const o = ['featherFan', 'dive', 'dive', 'featherFan', 'gust', 'landDuel']; if (this.p2) o.push('tornado', 'dive', 'landDuel'); void d; return o; }
+  *breathe(t) { if (!this.fly) { yield* super.breathe(t * 0.6); return; } while (t > 0) { const dt = yield; t -= dt; this.set('near'); this.o.air = true; this.ps = { k: 'idle' }; this.face(dt, 6); this.glide(7.5); } }
+  glide(r) { const P = this.P, d = this.flat() || 1, dx = (this.pos.x - P.pos.x) / d, dz = (this.pos.z - P.pos.z) / d, t = this.clampA(b_.set(P.pos.x + dx * r - dz * this.dir * 4, 0, P.pos.z + dz * r + dx * this.dir * 4), 3); if (Math.random() < 0.006) this.dir *= -1; this.want.set(clamp((t.x - this.pos.x) * 1.6, -6, 6), 0, clamp((t.z - this.pos.z) * 1.6, -6, 6)); }
+  *featherFan() { const N = this.p2 ? 3 : 2; for (let k = 0; k < N; k++) { this.set('wind'); this.atk = { ranged: true }; let t = 0, told = false; const W = (k ? 0.5 : 0.75) / this.S; while (t < W) { const dt = yield; t += dt; this.o.air = true; this.face(dt, 9); this.glide(8); this.ps = { k: 'wind', rho: k % 2 ? 0 : PI, u: t / W }; if (!told && t > W - 0.34) { told = true; this.tell(false); } } const n = this.p2 ? 7 : 5, p = this.pos.clone().setY(this.pos.y + 1.4 * this.s), q = this.P.centre(new V3()), d = q.clone().sub(p).normalize(), y = yawOf(d.x, d.z), hz = Math.hypot(d.x, d.z); Sound.caw(); feathers(p, 5); for (let i = 0; i < n; i++) { const a = y + (i - (n - 1) / 2) * 0.115; G.shots.push(new Shot('feather', p, new V3(-Math.sin(a) * hz * 19, d.y * 19, -Math.cos(a) * hz * 19), { src: this, name: 'iron feathers' })); } this.set('strike'); t = 0; while (t < 0.16) { t += yield; this.o.air = true; this.ps = { k: 'cut', rho: k % 2 ? 0 : PI, u: clamp(t / 0.12, 0, 1) }; } } }
+  // a red line, then a crow the size of a man
+  *dive() {
+    this.set('wind'); this.atk = {}; const W = (this.p2 ? 0.66 : 0.85) / this.S; let t = 0, told = false; const to = new V3(); this.hoverY = 4.4; Sound.caw(); while (t < W) { const dt = yield; t += dt; this.o.air = true; this.face(dt, 12); this.want.x *= 0.5; this.want.z *= 0.5; this.ps = { k: 'cock', u: t / W }; const lead = 0.18; if (W - t > 0.14) { to.set(this.P.pos.x + this.P.vel.x * lead, this.P.pos.y + 0.7, this.P.pos.z + this.P.vel.z * lead); } a_.set(this.pos.x, this.pos.y + 1.2, this.pos.z); if (Math.random() < 40 * dt) FX.streak(a_.clone(), to.clone().addScaledVector(b_.subVectors(to, a_).normalize(), 1.5), 0.016 + 0.03 * (t / W), '#ff3a28', 0.07, 2.4); const travel = to.distanceTo(this.pos) / 27; if (!told && t > W + travel - 0.4) { told = true; this.tell(false); } }
+    this.set('strike'); this.hoverY = undefined; const o = to.clone().setY(to.y - 0.7).sub(this.pos), L = o.length(); o.divideScalar(L); Sound.at(this.pos, 'iai', 0.5); let gone = 0, hit = false; this.setDive(true); this.ghost = 1; while (gone < L + 5) { const dt = yield; gone += 27 * dt; if (gone < L) this.want.copy(o).multiplyScalar(27); else this.want.set(o.x * 22, 0, o.z * 22); this.vel.copy(this.want); this.o.air = true; this.o.lean = 1; this.ps = { k: 'thrust', u: 1, live: true }; if (Math.random() < 30 * dt) feathers(a_.copy(this.pos).setY(this.pos.y + 1).clone(), 1); if (!hit && this.P.pos.distanceTo(this.pos) < 1.75) { hit = true; const r = this.P.receive({ src: this, x: this.pos.x - o.x * 2, z: this.pos.z - o.z * 2, dmg: 2, heavy: true, name: this.name2, kb: 9 }); if (r === 'perfect' || r === 'clash') return; } if (this.pos.y <= G.world.height(this.pos.x, this.pos.z) + 0.05 && gone >= L) break; if (this.body.hitWall) break; }
+    this.setDive(false); this.ghost = 0; this.fly = false; this.vel.multiplyScalar(0.2); FX.dust(this.pos, 10, 1.4); G.shakeAt(this.pos, 0.35); Sound.at(this.pos, 'thunk'); this.set('stagger'); t = 0; while (t < (this.p2 ? 0.85 : 1.15)) { t += yield; this.ps = { k: 'thrust', u: 1 }; this.o.crouch = 0.45; this.o.lean = 0.5; } if (Math.random() < 0.5) yield* this.duel(); yield* this.takeOff();
   }
-  phaseSound() { Sound.caw(); }
-  // grounded after a dive: a kick knocks him sprawling for a longer punish window
-  kicked(dir) {
-    if (this.state !== 'stuck') return;
-    this.vx = dir * 320; this.vy = -260; this.setState('fall');
-    FX.feathers(this.x, this.y, 6);
-  }
-  flyTo(dt, k) {
-    this.x = lerp(this.x, this.hx, Math.min(1, dt * k));
-    this.y = lerp(this.y, this.hy + Math.sin(G.time * 3) * 8, Math.min(1, dt * k));
-    this.x = clamp(this.x, this.ax0, this.ax1);
-  }
-  enterHover() {
-    const p = G.player;
-    this.hx = clamp(p.x + rand(-300, 300), this.ax0 + 60, this.ax1 - 60);
-    this.hy = this.gy - rand(240, 330);
-    this.hoverT = rand(0.9, 1.5) / this.S;
-    this.setState('hover');
-  }
-  update(dt) {
-    this.base(dt);
-    const p = G.player, dx = p.x - this.x, S = this.S;
-    this.blade.active = false; this.spread = Math.max(0, this.spread - dt * 3);
-    let tla = 0.5, lsp = 10, flap = 9;
-    const face = () => { this.facing = dx >= 0 ? 1 : -1; };
-    switch (this.state) {
-      case 'intro':
-        face(); this.flyTo(dt, 2);
-        if (this.st > 0.5 && !this.cawed) { this.cawed = true; Sound.caw(); }
-        if (this.st > 2.0) this.enterHover();
-        break;
-      case 'phase':
-        this.hittable = false; this.flyTo(dt, 2); this.spread = 1; flap = 18;
-        if (Math.random() < 0.2) FX.feathers(this.x, this.y, 1);
-        if (this.st > 1.6) { this.p2 = true; this.hittable = true; this.enterHover(); }
-        break;
-      case 'hover': face(); this.flyTo(dt, 2.2); if (this.st > this.hoverT) this.choose(); break;
-      case 'featherW':
-        face(); this.flyTo(dt, 3); this.spread = 1; tla = -0.6;
-        if (this.st >= 0.55 / S) { this.volley(); if (this.p2) this.setState('feather2'); else this.enterHover(); }
-        break;
-      case 'feather2':
-        face(); this.flyTo(dt, 3); this.spread = 1;
-        if (this.st >= 0.35) { this.volley(); this.enterHover(); }
-        break;
-      case 'diveW':
-        tla = null; flap = 16;
-        this.x -= this.ddx * 40 * dt; this.y -= this.ddy * 40 * dt;
-        this.facing = this.ddx >= 0 ? 1 : -1;
-        if (this.st >= (this.p2 ? 0.5 : 0.72) / S) { startSwing(this.blade); this.setState('dive'); Sound.caw(); }
-        break;
-      case 'dive': {
-        tla = null; flap = 0; this.blade.active = true;
-        const sp = 1300 * Math.min(1.2, S);
-        this.vx = this.ddx * sp; this.vy = this.ddy * sp;
-        this.x += this.vx * dt; this.y += this.vy * dt;
-        const fx = this.x + this.ddx * 30, fy = this.y + this.ddy * 40;
-        const hitGround = this.y + this.h / 2 >= this.gy;
-        if (hitGround || G.level.solidAt(fx, fy) || this.x < this.ax0 || this.x > this.ax1) {
-          this.x = clamp(this.x, this.ax0, this.ax1);
-          G.shake(9); Sound.thunk(); Sound.boom(0.45);
-          FX.debris(fx, Math.min(fy, this.gy), 8, G.level.pal.rockLight);
-          this.vx = this.vy = 0;
-          if (hitGround) { this.y = this.gy - this.h / 2; FX.dust(this.x, this.gy, 10); this.stuckT = this.p2 ? 1.0 : 1.35; this.setState('stuck'); }
-          else this.setState('fall');
-        } else if (this.st > 1.4) this.enterHover();
-        break;
-      }
-      case 'fall':
-        tla = 1.4; flap = 3;
-        this.vy = Math.min(this.vy + GRAV * dt, 1000);
-        moveBody(this, dt, G.level);
-        if (this.grounded) { this.stuckT = 1.6; this.setState('stuck'); }
-        break;
-      case 'stuck':
-        flap = 1.5; tla = 1.45; lsp = 20;
-        if (this.st > this.stuckT) { this.hx = this.x; this.hy = this.gy - 280; this.setState('rise'); Sound.caw(); }
-        break;
-      case 'rise': face(); this.flyTo(dt, 3); flap = 18; if (this.st > 0.6) this.enterHover(); break;
-      case 'gustW': this.flyTo(dt, 3); this.facing = this.windDir; if (this.st > 0.8) { this.setState('gust'); Sound.wind(); this.ft = 0.3; } break;
-      case 'gust': {
-        this.flyTo(dt, 3); this.facing = this.windDir; this.spread = 1; flap = 22; tla = -1;
-        G.windNext = this.windDir * (this.p2 ? 470 : 420);
-        for (let i = 0; i < 2; i++) FX.ambientWind(G.cam.x - this.windDir * (G.viewW / 2 + 40) + rand(-40, 300) * this.windDir, G.viewTop + rand(0, G.viewH), this.windDir);
-        if (this.p2) { this.ft -= dt; if (this.ft <= 0) { this.ft = 0.5; this.shootFeather(); } }
-        if (this.st > (this.p2 ? 2.4 : 2.0)) this.enterHover();
-        break;
-      }
-      case 'tornadoW':
-        this.flyTo(dt, 3); this.spread = 1; flap = 20;
-        if (this.st > 0.6) {
-          const t = new Projectile('tornado', this.x, this.gy, sgn(p.x - this.x) * 170, 0, { deflect: false, w: 70, h: 250, groundY: this.gy, life: 6.5, src: 'a tornado' });
-          G.projectiles.push(t); Sound.wind(); this.enterHover();
-        }
-        break;
-    }
-    if (tla !== null) this.la += (tla - this.la) * Math.min(1, dt * lsp);
-    this.wing += dt * flap;
-    const sh = this.shoulder(), s = this.s;
-    let wa;
-    if (this.state === 'dive' || this.state === 'diveW') wa = Math.atan2(this.ddy, this.ddx);
-    else if (this.state === 'stuck') wa = Math.PI / 2 + this.facing * 0.15;
-    else wa = this.facing > 0 ? this.la : Math.PI - this.la;
-    const c = Math.cos(wa), sn = Math.sin(wa);
-    const hx = sh.x + c * 15 * s, hy = sh.y + sn * 15 * s;
-    this.hand.x = hx; this.hand.y = hy; this.wang = wa;
-    setBlade(this.blade, hx + c * 9 * s, hy + sn * 9 * s, hx + c * this.bladeLen, hy + sn * this.bladeLen);
-    bladeAttack(this, this.blade);
-    const onGround = this.state === 'stuck' || (this.state === 'fall' && this.grounded);
-    standPose(this.pose, {
-      x: this.x, footY: this.y + this.h / 2, facing: this.facing, s, phase: 0, run: 0,
-      air: !onGround, vy: 1, lean: this.state === 'dive' ? 0.5 : this.state === 'stuck' ? 0.4 : 0.1,
-      crouch: this.state === 'stuck' ? 10 : 0, hF: this.hand, hB: { x: sh.x - this.facing * 10, y: sh.y + 12 },
-    });
-  }
-  choose() {
-    const o = ['featherW', 'diveW', 'featherW', 'diveW', 'gustW'];
-    if (this.p2) o.push('tornadoW', 'diveW');
-    const a = this.pickAtk(o);
-    if (a === 'diveW') {
-      const p = G.player, dx = p.x - this.x, dy = p.y - this.y, d = Math.hypot(dx, dy) || 1;
-      this.ddx = dx / d; this.ddy = dy / d;
-      if (this.ddy < 0.25) { this.ddy = 0.25; const l = Math.hypot(this.ddx, this.ddy); this.ddx /= l; this.ddy /= l; }
-    }
-    if (a === 'gustW') {
-      const mid = (this.ax0 + this.ax1) / 2;
-      this.windDir = G.player.x < mid ? -1 : 1;
-      this.hx = this.windDir < 0 ? this.ax1 - 50 : this.ax0 + 50; this.hy = this.gy - 210;
-      FX.text(this.x, this.y - 60, 'HOLD ON TO SOMETHING', '#fff', 13, { bubble: true, life: 1.3, vy: -20 });
-    }
-    this.setState(a);
-  }
-  volley() {
-    const p = G.player, n = this.p2 ? 7 : 5, sh = this.shoulder();
-    const base = Math.atan2(p.y - 10 - sh.y, p.x - sh.x);
-    for (let i = 0; i < n; i++) {
-      const a = base + (i - (n - 1) / 2) * 0.16;
-      G.projectiles.push(new Projectile('feather', sh.x, sh.y, Math.cos(a) * 560, Math.sin(a) * 560, { r: 5, shooter: this, src: "the Tengu's feathers", life: 4 }));
-    }
-    Sound.caw(); FX.feathers(sh.x, sh.y, 4);
-  }
-  shootFeather() {
-    const p = G.player, sh = this.shoulder();
-    const a = Math.atan2(p.y - 10 - sh.y, p.x - sh.x);
-    G.projectiles.push(new Projectile('feather', sh.x, sh.y, Math.cos(a) * 520, Math.sin(a) * 520, { r: 5, shooter: this, src: "the Tengu's feathers", life: 4 }));
-  }
-  onShatter() { this.stuckT = 2.4; this.setState('fall'); this.vy = -200; FX.feathers(this.x, this.y, 12); }
-  onParried() { this.vx = -this.ddx * 250; this.vy = -280; FX.feathers(this.x, this.y, 8); this.setState('fall'); }
-  onBlocked() { this.onParried(); }
-  drawWings(ctx) {
-    const n = this.pose.neck, f = this.facing;
-    const fl = Math.sin(this.wing) * 0.5 + this.spread * 0.7;
-    for (const side of [0, 1]) {
-      ctx.save(); ctx.translate(n.x - f * 3, n.y + 6); ctx.scale(-f, 1);
-      ctx.rotate(-0.2 - fl * 0.7 + side * 0.3);
-      ctx.fillStyle = side === 0 ? '#07070c' : (this.flash > 0 ? '#fff' : this.style.wing);
-      const sc = this.s;
-      ctx.scale(sc, sc);
-      ctx.beginPath();
-      ctx.moveTo(0, 0); ctx.quadraticCurveTo(30, -45, 82, -42);
-      ctx.lineTo(70, -30); ctx.lineTo(84, -24); ctx.lineTo(66, -14); ctx.lineTo(78, -6); ctx.lineTo(56, -2); ctx.lineTo(62, 8);
-      ctx.quadraticCurveTo(25, 12, 0, 10); ctx.closePath(); ctx.fill();
-      ctx.restore();
-    }
-  }
-  draw(ctx) {
-    this.drawShadow(ctx);
-    if (this.state === 'diveW') {
-      // telegraph line
-      const k = this.st / ((this.p2 ? 0.5 : 0.72) / this.S);
-      ctx.strokeStyle = `rgba(255,50,50,${0.25 + k * 0.6})`; ctx.lineWidth = 2 + k * 3; ctx.setLineDash([14, 10]);
-      let x = this.x, y = this.y;
-      ctx.beginPath(); ctx.moveTo(x, y);
-      for (let i = 0; i < 70; i++) { x += this.ddx * 20; y += this.ddy * 20; if (G.level.solidAt(x, y) || y > this.gy) break; }
-      ctx.lineTo(x, y); ctx.stroke(); ctx.setLineDash([]);
-    }
-    this.drawWings(ctx);
-    drawFigure(ctx, this.pose, this.style, this.facing, this.flash > 0);
-    // fan
-    const hb = this.pose.hB;
-    ctx.fillStyle = '#e8e2d0';
-    ctx.beginPath(); ctx.ellipse(hb.x - this.facing * 4, hb.y - 10, 8, 14, -this.facing * 0.4, 0, TAU); ctx.fill();
-    ctx.strokeStyle = '#7a5a2a'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(hb.x, hb.y); ctx.lineTo(hb.x - this.facing * 4, hb.y - 22); ctx.stroke();
-    drawKatana(ctx, this.hand.x, this.hand.y, this.wang, this.bladeLen, this.s, this.style, this.state === 'diveW' ? '#ff6060' : null);
-    drawCracks(ctx, this.hand.x, this.hand.y, this.wang, this.bladeLen, this.cracks, this.broken, this.s);
-    if (this.state === 'stuck' && this.stuckT > 1.5) drawStars(ctx, this.pose.head.x, this.pose.head.y - 18, G.time, 14);
-  }
+  setDive(v) { this.dive_ = v; } // the wings fold back
+  get diving() { return this.dive_; }
+  *takeOff() { if (this.fly) return; this.set('evade'); let t = 0; while (t < 0.25) { t += yield; this.o.crouch = 0.6; } this.fly = true; this.hoverY = 3.6; this.vel.y = 8; Sound.wind(); feathers(this.pos.clone(), 10); FX.dust(this.pos, 10, 1.4); if (this.flat() < 3) { const y = this.toP(); this.P.shove(-Math.sin(y) * 7, 2.5, -Math.cos(y) * 7); } yield* this.wait(0.5, () => { this.o.air = true; this.ps = { k: 'idle' }; }); }
+  *landDuel() { this.fly = false; this.set('evade'); let t = 0; while (!this.body.grounded && t < 2) { const dt = yield; t += dt; this.o.air = true; this.face(dt, 9); const d = this.flat(); if (d > 3) this.walk(this.P.pos.x - this.pos.x, this.P.pos.z - this.pos.z, 6); } FX.dust(this.pos, 7); yield* this.duel(); yield* this.breathe(0.3); if (Math.random() < 0.6) yield* this.duel2(); yield* this.takeOff(); }
+  *duel() { yield* this.engage({ rho: PI + 0.5, wind: 0.46, act: 0.13, rec: 0.28, range: 2.3, start: 3.4, lunge: 11, next: { rho: -0.3, wind: 0.28, act: 0.13, rec: 0.3, range: 2.3, start: 3.6, lunge: 9, arc: 1, next: this.p2 ? { rho: -PI / 2, wind: 0.42, act: 0.13, rec: 0.8, range: 2.4, start: 4, lunge: 11, dmg: 2 } : null } }); }
+  *duel2() { yield* this.engage({ thrust: true, wind: 0.46, act: 0.14, rec: 0.3, range: 2.8, start: 4.4, lunge: 15, arc: 0.4, next: { rho: 0.1, wind: 0.32, act: 0.14, rec: 0.7, range: 2.4, start: 4, lunge: 9, arc: 1.2 } }); }
+  // hold on to something
+  *gust() { this.set('wind'); this.atk = { ranged: true, unblock: true }; this.say('HOLD ON TO SOMETHING.'); this.hoverY = 4.2; let t = 0; this.tell(true); while (t < 0.95) { const dt = yield; t += dt; this.o.air = true; this.face(dt, 9); this.ps = { k: 'wind', rho: 0, u: 1 }; } const y = this.toP(), w = new V3(-Math.sin(y), 0, -Math.cos(y)); this.set('strike'); t = 0; Sound.wind(); const T = this.p2 ? 2.9 : 2.3; let shot = 0; while (t < T) { const dt = yield; t += dt; this.o.air = true; const k = smooth(0, 0.35, t) * smooth(T, T - 0.3, t); G.wind = (this.gw = this.gw || new V3()).copy(w).multiplyScalar(118 * k); this.ps = { k: 'custom', wr: 9, f: (f, o) => { f.aimAt([0.3 * Math.sin(this.t * 9), 0, 0.42], [Math.sin(this.t * 9), 0.5, 0.5], [0, 0, 1]); o.twist = 0.5 * Math.sin(this.t * 9); } }; const P = this.P; for (let i = 0; i < 2; i++) if (Math.random() < 60 * dt) { const s = c_.set(P.pos.x - w.x * 6 + rand(-6, 6), P.pos.y + rand(0.2, 3.4), P.pos.z - w.z * 6 + rand(-6, 6)); FX.streak(s.clone(), s.clone().addScaledVector(w, 2.6), 0.018, '#cfe0f0', 0.22, 0.8); } if (Math.random() < 1.6 * dt * 60 * 0.3) Gfx.look.chroma = 0.003; if (this.p2 && (shot += dt) > 0.6) { shot = 0; const p = this.pos.clone().setY(this.pos.y + 1.4), d = this.P.centre(new V3()).sub(p).normalize(); G.shots.push(new Shot('feather', p, d.multiplyScalar(17), { src: this, name: 'iron feathers' })); } } G.wind = null; this.hoverY = 3.6; }
+  *tornado() { this.set('wind'); this.atk = { ranged: true, unblock: true }; this.tell(true); Sound.wind(); let t = 0; while (t < 0.8) { const dt = yield; t += dt; this.o.air = true; this.face(dt, 8); this.ps = { k: 'wind', rho: -PI / 2, u: 1 }; } for (const e of [-1, 1]) { const y = this.toP() + e * 0.9; G.shots.push(new Tornado(this.clampA(new V3(this.pos.x - Math.sin(y) * 3, this.pos.y, this.pos.z - Math.cos(y) * 3)), { src: this, life: 6.5 })); } }
+  onParried(s, p) { this.setDive(false); this.ghost = 0; G.wind = null; feathers(a_.copy(this.pos).setY(this.pos.y + 1.2).clone(), 16); if (this.fly) { this.fly = false; this.vel.set(-this.fwd().x * 4, 3, -this.fwd().z * 4); this.knock = 0.3; this.go(this.stagger(1.9, true)); this.crack(p); } else super.onParried(s, p); }
+  crack(p) { const b = this.broken; super.crack(p); if (!b && this.broken) this.fly = false; }
+  onHurt(h, exec) { G.wind = null; if (this.fly && h.kind !== 'shot' && this.state !== 'strike') { this.fly = false; this.vel.y = Math.min(this.vel.y, 0); feathers(h.p.clone(), 14); this.go(this.stagger(1.2, true)); return; } if (this.fly && h.kind === 'shot' && (this.bird = (this.bird || 0) + 1) % 3 === 0) { this.fly = false; FX.text(h.p, 'GROUNDED', '#ffe14a', 24, { font: 'mincho' }); this.go(this.stagger(1.4, true)); return; } super.onHurt(h, exec); }
+  *stagger(T, down) { this.setDive(false); this.fly = false; this.ghost = 0; yield* super.stagger(T, down); }
+  takeKick(d, P) { if (this.fly) { this.vel.addScaledVector(d, 5); return; } super.takeKick(d, P); }
 }
+Object.defineProperty(Tengu.prototype, 'dive_', { value: false, writable: true });
 
-// ================================================================== Kitsune
+// ================================================================== Kuzunoha
+const TAILS = 9, RING = 15, SIDE = 10;
+// nine furry tubes, reshaped every frame
+class Tails {
+  constructor(shadow) {
+    const n = TAILS * RING * (SIDE + 1), col = new Float32Array(n * 3), rm = new Float32Array(n * 3), uv = new Float32Array(n * 2), ix = [], a = new THREE.Color('#f8f2ec'), b = new THREE.Color('#e2334e'), c = new THREE.Color(); this.P = new Float32Array(n * 3); this.N = new Float32Array(n * 3);
+    for (let i = 0, v = 0; i < TAILS; i++) for (let j = 0; j < RING; j++) for (let k = 0; k <= SIDE; k++, v++) { const t = j / (RING - 1); c.copy(a).lerp(b, smooth(0.66, 0.86, t + (k % 2) * 0.05)); c.toArray(col, v * 3); rm[v * 3] = 0.85; uv[v * 2 + 1] = t; if (j < RING - 1 && k < SIDE) { const w = v + SIDE + 1; ix.push(v, v + 1, w, v + 1, w + 1, w); } }
+    const g = this.g = new THREE.BufferGeometry(), dyn = (x) => { const q = new THREE.BufferAttribute(x, 3); q.setUsage(THREE.DynamicDrawUsage); return q; }; g.setAttribute('position', dyn(this.P)); g.setAttribute('normal', dyn(this.N)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aRM', new THREE.BufferAttribute(rm, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(ix);
+    this.m = uber({ rim: 1, tone: 0.001, bump: 0 }); this.mesh = new THREE.Mesh(g, this.m); this.mesh.frustumCulled = false; this.mesh.castShadow = shadow; this.mesh.receiveShadow = true; this.v = 0;
+  }
+  begin() { this.v = 0; }
+  // one ring: centre p, direction d, radius r, slope of the radius
+  ring(p, d, r, sl, j, i) { const x = T1.set(d.z, 0, -d.x); if (x.lengthSq() < 1e-4) x.set(1, 0, 0); x.normalize(); const y = T2.crossVectors(d, x), P = this.P, N = this.N; for (let k = 0; k <= SIDE; k++) { const a = ((k % SIDE) / SIDE) * TAU, c = Math.cos(a), s = Math.sin(a), R = r * (1 + 0.1 * Math.sin(a * 5 + j * 1.9 + i)), v = this.v++ * 3; const nx = x.x * c + y.x * s, ny = x.y * c + y.y * s, nz = x.z * c + y.z * s; P[v] = p.x + nx * R; P[v + 1] = p.y + ny * R; P[v + 2] = p.z + nz * R; N[v] = nx - d.x * sl; N[v + 1] = ny - d.y * sl; N[v + 2] = nz - d.z * sl; } }
+  end() { this.g.attributes.position.needsUpdate = this.g.attributes.normal.needsUpdate = true; }
+  dispose() { this.g.dispose(); this.m.dispose(); }
+}
+const T1 = new V3(), T2 = new V3();
 class Kitsune extends Boss {
-  constructor(x, gy, master = null) {
-    const s = 1.12;
-    super(x, gy - 27 * s - 18, 26, 54 * s);
-    this.s = s; this.master = master; this.isClone = !!master; this.isBoss = !master;
-    this.name = 'KUZUNOHA'; this.title = 'the Nine-Tailed'; this.kanji = '狐';
-    this.hp = this.maxHp = master ? 1 : 60; this.style = STYLES.kitsune; this.bloodCol = '#7fd8ff';
-    this.phaseLine = "Now let's play properly~";
-    this.tailBlades = [mkBlade({ r: 6, dmg: 1 }), mkBlade({ r: 6, dmg: 1 }), mkBlade({ r: 6, dmg: 1 })];
-    this.blades = this.tailBlades;
-    for (const b of this.tailBlades) b.solid = false;
-    this.alpha = 1; this.fox = false; this.orbs = 0; this.whipK = 0; this.tailMode = 'idle';
-    const A = G.level.arena;
-    this.ax0 = (A.c0 + 2) * T + 20; this.ax1 = (A.c1 - 3) * T - 20; this.gy = A.top * T;
-    this.life = 7; this.clones = []; this.idleX = x; this.idleT = 1; this.recT = 0.6; this.stagT = 1.2;
-    this.setState(master ? 'orbsW' : 'intro');
+  constructor(x, z, yaw, A, T, master = null) {
+    super('kitsune', x, z, yaw, A, T); this.master = master; this.clone = !!master; this.fly = true; this.hoverY = 0.35; this.clones = []; this.alpha = 0; this.mode = 'rest'; this.whipA = 0; this.life = 10; this.hideHud = this.clone; if (this.clone) { this.started = true; this.boss = false; }
+    this.tm = uber({ rim: 1, detail: 5, tone: 0.3 }); this.tails = new Tails(!this.clone); Gfx.scene.add(this.tails.mesh);
+    const fur = '#f4eee6', red = '#d02a40'; this.foxG = geo('foxB', (b) => { b.mat(fur, 0.85).rod([0, 0.78, -0.42], [0, 0.8, 0.45], 0.2, 0.17, 12).sph(0.225, 0, 0.8, -0.42, 1, 1.08, 1.1).sph(0.2, 0, 0.8, 0.45, 1, 1, 1.05).rod([0, 0.88, -0.5], [0, 1.12, -0.8], 0.14, 0.11, 10).sph(0.145, 0, 1.17, -0.88, 1, 0.95, 1.1).rod([0, 1.13, -0.96], [0, 1.08, -1.2], 0.075, 0.03, 9).mat('#141014', 0.4).sph(0.026, 0, 1.085, -1.22).mat('#ff2a40', 0.3, 0, 6); for (const e of [1, -1]) b.sph(0.02, e * 0.075, 1.205, -0.985, 1, 1.6, 1, 0, 0, 0); b.mat(red, 0.7).sph(0.03, 0, 1.27, -0.95, 1, 0.6, 2); for (const e of [1, -1]) { b.mat(fur, 0.8).rod([e * 0.075, 1.25, -0.86], [e * 0.13, 1.47, -0.82], 0.055, 0.008, 6); b.mat(red, 0.7).box(0.012, 0.02, 0.14, e * 0.11, 1.17, -1, 0, e * 0.5, 0); } }); this.legG = geo('foxL', (b) => { b.mat(fur, 0.85).rod([0, 0, 0], [0, -0.34, -0.05], 0.075, 0.045, 8).rod([0, -0.34, -0.05], [0, -0.7, 0.03], 0.043, 0.03, 8).mat(red, 0.7).sph(0.045, 0, -0.73, 0, 0.9, 0.7, 1.3); }); this.fox = new THREE.Group(); this.fox.add(new THREE.Mesh(this.foxG, this.tm)); this.legs = [[0.12, -0.42], [-0.12, -0.42], [0.12, 0.45], [-0.12, 0.45]].map(([lx, lz]) => { const q = new THREE.Mesh(this.legG, this.tm); q.position.set(lx, 0.78, lz); this.fox.add(q); return q; }); this.fox.traverse((o) => { o.castShadow = !this.clone; o.frustumCulled = false; }); this.fox.visible = false; Gfx.scene.add(this.fox); if (this.clone) for (const n in this.fig.m) this.fig.m[n].castShadow = false; this.tailPose(0.016);
   }
-  phaseSound() { Sound.fox(); Sound.roar(); }
-  tails() { const m = this.master || this; return Math.min(9, 3 + Math.floor((1 - m.hp / m.maxHp) * 6.99)); }
-  hurtboxes() {
-    if (this.fox) return [{ x: this.x - 30, y: this.gy - 42, w: 60, h: 36 }];
-    return [{ x: this.x - this.w / 2, y: this.y - this.h / 2, w: this.w, h: this.h }];
-  }
-  enterIdle() {
-    const p = G.player;
-    this.idleX = clamp(p.x + pick([-1, 1]) * rand(220, 340), this.ax0, this.ax1);
-    this.idleT = rand(0.7, 1.2) / this.S;
-    this.fox = false; this.alpha = 1; this.hittable = true;
-    this.setState('idle');
-  }
-  update(dt) {
-    this.base(dt);
-    const p = G.player, dx = p.x - this.x, adx = Math.abs(dx), S = this.S;
-    let moveX = null, ctrl = true;
-    this.tailMode = 'idle';
-    for (const b of this.tailBlades) { b.active = false; b.solid = false; }
-    const face = () => { this.facing = dx >= 0 ? 1 : -1; };
-    let ty = this.gy - this.h / 2 - 16 + Math.sin(G.time * 2 + this.x * 0.01) * 5;
-    if (this.isClone) {
-      this.life -= dt;
-      if (this.life <= 0 || !this.master || this.master.dead) { this.poof(); return; }
-    }
-    switch (this.state) {
-      case 'intro': face(); if (this.st > 0.4 && !this.yelped) { this.yelped = true; Sound.fox(); } if (this.st > 2.0) this.enterIdle(); break;
-      case 'phase':
-        this.hittable = false; this.tailMode = 'flare';
-        FX.fire(this.x + rand(-30, 30), this.y + rand(-30, 30), 1);
-        if (this.st > 1.6) { this.p2 = true; this.enterIdle(); }
-        break;
-      case 'idle': face(); moveX = this.idleX; if (this.st > this.idleT) this.choose(); break;
-      case 'cloneIdle': face(); if (this.st > 2.4) this.setState('orbsW'); break;
-      case 'orbsW':
-        face(); this.tailMode = 'flare';
-        this.orbs = this.isClone ? 2 : (this.p2 ? 5 : 3);
-        if (this.st >= 0.65 / S) { this.releaseOrbs(); this.orbs = 0; if (this.isClone) this.setState('cloneIdle'); else this.enterIdle(); }
-        break;
-      case 'teleOut':
-        this.alpha = 1 - this.st / 0.3; this.hittable = false;
-        if (this.st >= 0.3) {
-          this.x = clamp(p.x + pick([-1, 1]) * rand(170, 300), this.ax0, this.ax1); this.y = ty;
-          FX.smoke(this.x, this.y, 8, 'rgba(160,230,255,0.5)'); Sound.poof();
-          this.setState('teleIn');
-        }
-        break;
-      case 'teleIn':
-        this.alpha = this.st / 0.25;
-        if (this.st >= 0.25) { this.alpha = 1; this.hittable = true; face(); this.setState(adx < 230 ? 'whipW' : 'orbsW'); }
-        break;
-      case 'whipW':
-        face(); this.tailMode = 'raise';
-        if (this.st >= 0.5 / S) { this.tailBlades.forEach(startSwing); this.whipK = 0; this.setState('whip'); Sound.swing(); }
-        break;
-      case 'whip': {
-        ctrl = false; this.tailMode = 'whip';
-        const k = Math.min(1, this.st / 0.24); this.whipK = easeOut(k);
-        for (const b of this.tailBlades) { b.active = true; b.solid = true; }
-        this.vx = this.facing * 160;
-        if (k >= 1) { this.recT = 0.6 / S; this.setState('recover'); }
-        break;
+  gone() { if (this.tails) { Gfx.scene.remove(this.tails.mesh, this.fox); this.tails.dispose(); this.tails = null; this.tm.dispose(); } }
+  dispose() { this.gone(); super.dispose(); }
+  die(h) { if (this.clone) { this.poof(); return; } this.isFox(false); for (const c of this.clones) c.poof(); super.die(h); this.gone(); }
+  poof() { if (this.dead) return; this.dead = this.remove = true; this.free(); FX.smoke(a_.copy(this.pos).setY(this.pos.y + 1), 16, '#8ab8d8', 1.3, 0.8, 0.6); FX.glow(a_, 2, '#6ac8ff', 0.25, 2); Sound.at(this.pos, 'poof'); }
+  isFox(v) { if (this.foxOn === v) return; this.foxOn = v; this.fig.visible = !v && !this.unseen; this.fox.visible = v && !this.unseen; FX.smoke(a_.copy(this.pos).setY(this.pos.y + 0.8), 10, '#8ab8d8', 0.9, 0.6, 0.5); }
+  hide(v) { this.unseen = v; this.fig.visible = !v && !this.foxOn; this.fox.visible = !v && !!this.foxOn; if (this.tails) this.tails.mesh.visible = !v; }
+  pose(dt) { super.pose(dt); if (this.tails) this.tailPose(dt); }
+  tailPose(dt) {
+    const fx = this.foxOn, s = this.s, f = this.fwd(1, d_).clone(), r = new V3(-f.z, 0, f.x), base = fx ? this.pos.clone().addScaledVector(f, -0.58).setY(this.pos.y + 0.86) : this.fig.world('hip', new V3()).addScaledVector(f, -0.12); if (fx) { this.fox.position.copy(this.pos); this.fox.rotation.set(0, this.yaw, 0); this.gait = (this.gait || 0) + Math.hypot(this.vel.x, this.vel.z) * dt * 1.5; this.legs.forEach((l, i) => { l.rotation.x = Math.sin(this.gait + (i < 2 ? 0 : 2.4) + (i % 2) * 0.5) * (Math.hypot(this.vel.x, this.vel.z) > 2 ? 0.95 : 0.1); }); }
+    const M = this.mode; this.fl = (this.fl || 0) + ((M === 'flare' ? 1 : 0) - (this.fl || 0)) * damp(7, dt); this.wp = (this.wp || 0) + ((M === 'whip' ? 1 : 0) - (this.wp || 0)) * damp(18, dt); const p = new V3(), d = new V3(), up = new V3(0, 1, 0), R = 0.128 * s * (1 + 0.15 * this.fl); this.tails.begin();
+    for (let i = 0; i < TAILS; i++) {
+      const k = i - (TAILS - 1) / 2, ak = Math.abs(k), L = ((1.5 + 0.12 * (i % 2) - ak * 0.05 + 0.15 * this.fl) * lerp(1, 1.75, this.wp) * s) / (RING - 1); p.copy(base); p.addScaledVector(r, k * 0.012 * s);
+      for (let j = 0; j < RING; j++) {
+        const u = j / (RING - 1), sway = Math.sin(this.t * 1.7 + i * 1.3 - u * 3.8) * 0.2 * u; let az = k * (0.24 + 0.09 * this.fl) * (0.75 + u * 0.35) + sway, el = lerp(-0.45, 1.28 - ak * 0.2, smooth(0, 0.7, u)) - 0.9 * smooth(0.72, 1, u) * (1 - this.fl) + Math.sin(this.t * 2.1 + i * 2 - u * 4) * 0.14 * u + this.fl * 0.15;
+        if (fx) { az *= 0.6; el = Math.sin(this.t * 5 + i - u * 4) * 0.2 + 0.25 - ak * 0.08; } az = lerp(az, this.whipA + k * 0.1 - u * 0.5 + PI, this.wp); el = lerp(el, 0.05 + k * 0.05, this.wp);
+        const c = Math.cos(el); d.copy(f).multiplyScalar(-Math.cos(az) * c).addScaledVector(r, Math.sin(az) * c).addScaledVector(up, Math.sin(el)); const w = (x) => 0.16 * (1 - x) + smooth(0, 0.6, x) * Math.sqrt(Math.max(0, 1 - Math.pow(clamp((x - 0.55) / 0.45, 0, 1), 1.7))), q = w(u); this.tails.ring(p, d, R * q, clamp((R * (w(Math.min(1, u + 0.03)) - w(Math.max(0, u - 0.03)))) / (0.06 * L * (RING - 1)), -2, 2), j, i); p.addScaledVector(d, L);
       }
-      case 'clonesW':
-        this.tailMode = 'flare'; this.alpha = 1 - this.st / 0.3; this.hittable = false;
-        if (this.st >= 0.3) this.spawnClones();
-        break;
-      case 'lungeW':
-        face(); this.fox = true; this.tailMode = 'back'; ty = this.gy - 24;
-        if (Math.random() < 0.5) FX.fire(this.x, this.gy - 6, 1);
-        if (this.st >= 0.55 / S) { this.setState('lunge'); Sound.fox(); this.bodyHit = false; }
-        break;
-      case 'lunge': {
-        ctrl = false; this.fox = true; this.tailMode = 'back'; ty = this.gy - 24;
-        this.vx = this.facing * 1150 * Math.min(1.2, S);
-        FX.fire(this.x - this.facing * 20, this.y, 2);
-        if (!this.bodyHit && rectsOverlap(this.hurtboxes()[0], p.hurtbox()) && p.hurt(1, this.facing * 800, -500, this.name)) this.bodyHit = true;
-        if (this.st > 1.1 || (this.facing < 0 && this.x <= this.ax0 + 2) || (this.facing > 0 && this.x >= this.ax1 - 2)) {
-          this.vx = 0; this.recT = 0.7; this.fox = false; this.setState('recover');
-        }
-        break;
-      }
-      case 'spiralW':
-        this.tailMode = 'flare'; ty = this.gy - 300;
-        this.x = lerp(this.x, (this.ax0 + this.ax1) / 2, Math.min(1, dt * 4));
-        if (this.st > 0.7) { this.spA = 0; this.spT = 0; this.setState('spiral'); }
-        break;
-      case 'spiral': {
-        ctrl = false; this.vx = 0; this.tailMode = 'flare'; ty = this.gy - 300;
-        this.spT -= dt;
-        if (this.spT <= 0) {
-          this.spT = 0.11;
-          for (let i = 0; i < 3; i++) {
-            const a = this.spA + (i * TAU) / 3;
-            G.projectiles.push(new Projectile('foxfire', this.x, this.y, Math.cos(a) * 200, Math.sin(a) * 200, { r: 7, shooter: this, life: 5, src: 'foxfire' }));
-          }
-          this.spA += 0.33; Sound.fox();
-        }
-        if (this.st > 3.2) this.enterIdle();
-        break;
-      }
-      case 'recover': if (this.st > this.recT) this.enterIdle(); break;
-      case 'stagger': this.tailMode = 'droop'; ty = this.gy - this.h / 2; if (this.st > this.stagT) this.enterIdle(); break;
     }
-    if (ctrl) {
-      const tv = moveX !== null ? clamp((moveX - this.x) * 2, -170, 170) : 0;
-      this.vx = approach(this.vx, tv, 900 * dt);
-    }
-    this.x = clamp(this.x + this.vx * dt, this.ax0, this.ax1);
-    this.y = lerp(this.y, ty, Math.min(1, dt * 6));
-    this.phase += dt * 2;
-    // tails as blades during whip
-    const hip = this.pose.hip;
-    if (this.state === 'whip') {
-      this.tailBlades.forEach((b, i) => {
-        const la = lerp(-2.4, 1.0, this.whipK) + (i - 1) * 0.3;
-        const wa = this.facing > 0 ? la : Math.PI - la;
-        const c = Math.cos(wa), sn = Math.sin(wa);
-        setBlade(b, hip.x + c * 20, hip.y + sn * 20, hip.x + c * 108, hip.y + sn * 108);
-        bladeAttack(this, b);
-      });
-    } else {
-      for (const b of this.tailBlades) setBlade(b, hip.x, hip.y, hip.x, hip.y);
-    }
-    const sh = this.shoulder();
-    const casting = this.state === 'orbsW' || this.state === 'spiral' || this.state === 'spiralW';
-    standPose(this.pose, {
-      x: this.x, footY: this.y + this.h / 2, facing: this.facing, s: this.s, phase: this.phase, run: 0,
-      air: true, vy: 1, lean: this.state === 'whip' ? 0.3 : 0.05,
-      hF: casting ? { x: sh.x + this.facing * 10, y: sh.y - 18 } : { x: sh.x + this.facing * 14, y: sh.y + 8 },
-      hB: casting ? { x: sh.x - this.facing * 6, y: sh.y - 20 } : null,
-    });
+    this.tails.end(); this.tails.m.u.uFlash.value.set(1, 0.9, 0.9, this.flash > 0 ? 0.7 : 0); const fu = this.tm.u; if (fu.uFlash) fu.uFlash.value.set(1, 0.9, 0.9, this.flash > 0 ? 0.7 : 0);
   }
-  choose() {
-    const adx = Math.abs(G.player.x - this.x);
-    const o = ['orbsW', 'teleOut', 'clonesW', 'lungeW', 'orbsW', 'teleOut'];
-    if (adx < 200) o.push('whipW', 'whipW');
-    if (this.p2) o.push('spiralW', 'clonesW');
-    this.setState(this.pickAtk(o));
+  *brain() { if (!this.clone) { yield* super.brain(); return; } while (true) { yield* this.breathe(rand(0.7, 1.4)); yield* this.orbs(2); } }
+  *intro() { this.mode = 'flare'; Sound.fox(); while (G.bossIntro > 0 || !this.started) { this.ps = { k: 'low' }; this.o.air = true; if (Math.random() < 0.3) FX.aura(this.pos, '#6ac8ff', 1.4, 1); yield; } this.mode = 'rest'; }
+  roar() { Sound.fox(); }
+  update(dt) { super.update(dt); if (this.clone && !this.dead) { this.life -= dt; if (this.life <= 0 || this.master.dead || this.master.inv) this.poof(); } this.clones = this.clones.filter((c) => !c.dead); }
+  moves(d) { const o = ['orbs', 'blink', 'split', 'foxRun', 'blink', 'orbs']; if (d < 4.5) o.push('whip', 'whip', 'blink'); if (this.p2) o.push('spiral', 'split', 'foxRun'); if (this.clones.length) return ['orbs', 'orbs', 'blink']; return o; }
+  *breathe(t) { while (t > 0) { const dt = yield; t -= dt; this.set('near'); this.o.air = true; this.ps = { k: 'low' }; this.mode = 'rest'; this.face(dt, 7); const P = this.P, d = this.flat() || 1, k = clamp((d - 5.5) * 0.6, -1, 1); this.want.set(((P.pos.x - this.pos.x) / d) * k * 4 - ((P.pos.z - this.pos.z) / d) * this.dir * 1.8, 0, ((P.pos.z - this.pos.z) / d) * k * 4 + ((P.pos.x - this.pos.x) / d) * this.dir * 1.8); if (Math.random() < 0.008) this.dir *= -1; } }
+  cast(f, o) { f.aimAt([0.34, 0.18, 0.22], [0.2, 0.95, 0.2], [0, 0, 1]); f.offHand = [-0.34, 0.2, 0.22]; o.lean = -0.08; o.air = true; }
+  *orbs(n0) {
+    const n = n0 || (this.p2 ? 6 : 4), src = this.clone ? this.master : this; this.set('wind'); this.atk = { ranged: true }; this.mode = 'flare'; Sound.at(this.pos, 'fox'); const L = []; for (let i = 0; i < n; i++) { const a0 = ((i - (n - 1) / 2) / n) * 2.6, st = { go: false }; L.push(st); const at = () => { const y = this.yaw + PI / 2, q = b_.set(this.pos.x, this.pos.y + 1.5, this.pos.z); q.x += -Math.sin(y) * Math.sin(a0) * 1.35; q.z += -Math.cos(y) * Math.sin(a0) * 1.35; q.y += Math.cos(a0) * 1.25; return q; }; const s = new Shot('orb', at(), new V3(0, 0, 10.5), { src, life: 8, pink: this.p2 && i % 2 === 0, hold: (q) => { if (this.dead) { q.kill(); return true; } if (st.go) { const P = this.P.centre(new V3()); q.vel.copy(P.sub(q.pos).normalize().multiplyScalar(10.5)); q.vel.y += 2; q.t = 0; return false; } q.pos.copy(at()); q.t = 0; return true; } }); G.shots.push(s); }
+    let t = 0, k = 0, told = false; const W = 0.8 / this.S; while (k < n) { const dt = yield; t += dt; this.face(dt, 9); this.ps = { k: 'custom', wr: 9, f: this.cast }; if (!told && t > W - 0.34) { told = true; this.tell(false); } if (t > W + k * 0.24) { L[k].go = true; Sound.at(this.pos, 'fire1'); k++; } } this.set('rec'); yield* this.wait(this.clone ? 0.8 : 0.4, () => { this.o.air = true; this.ps = { k: 'low' }; }); this.mode = 'rest';
   }
-  releaseOrbs() {
-    const n = this.orbs, src = this.isClone ? this.master : this;
-    for (let i = 0; i < n; i++) {
-      const a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.5;
-      const ox = this.x + Math.cos(a) * 34, oy = this.y + Math.sin(a) * 34;
-      G.projectiles.push(new Projectile('foxfire', ox, oy, Math.cos(a) * 250, Math.sin(a) * 250, { r: 8, homing: 2.1, shooter: src, life: 6, src: 'foxfire' }));
-    }
-    Sound.fox();
-  }
-  spawnClones() {
-    const xs = [this.ax0 + 140, (this.ax0 + this.ax1) / 2, this.ax1 - 140].sort(() => Math.random() - 0.5);
-    this.x = xs[0];
-    for (const c of this.clones) c.poof();
-    this.clones = [];
-    for (let i = 1; i < 3; i++) {
-      const c = new Kitsune(xs[i], this.gy, this);
-      c.y = this.y; c.facing = this.facing;
-      G.enemies.push(c); this.clones.push(c);
-      FX.smoke(xs[i], this.y, 10, 'rgba(160,230,255,0.5)');
-    }
-    FX.smoke(this.x, this.y, 10, 'rgba(160,230,255,0.5)');
-    Sound.poof();
-    this.alpha = 1; this.hittable = true;
-    this.setState('orbsW');
-  }
-  poof() {
-    if (this.dead) return;
-    this.dead = true; this.remove = true;
-    FX.smoke(this.x, this.y, 12, 'rgba(160,230,255,0.6)'); FX.fire(this.x, this.y, 8);
-    Sound.poof();
-  }
-  takeHit(dmg, dx, dy, hx, hy, speed, proj) {
-    if (this.isClone) { FX.text(this.x, this.y - 50, 'FAKE!', '#7fd8ff', 18); this.poof(); return; }
-    super.takeHit(dmg, dx, dy, hx, hy, speed, proj);
-    for (const c of this.clones) c.poof();
-    this.clones = [];
-  }
-  die(vx, vy) { if (this.isClone) this.poof(); else super.die(vx, vy); }
-  kicked(dir) {
-    if (this.isClone) { FX.text(this.x, this.y - 50, 'FAKE!', '#7fd8ff', 18); this.poof(); return; }
-    this.vx = dir * 260;
-  }
-  onParried() { this.stagT = 1.2; this.setState('stagger'); }
-  onBlocked() { this.recT = 0.5; this.setState('recover'); }
-  drawTails(ctx) {
-    const n = this.tails(), hip = this.pose.hip, f = this.facing, t = G.time;
-    for (let i = 0; i < n; i++) {
-      const u = n > 1 ? i / (n - 1) : 0.5;
-      let la, len = 70 * this.s;
-      switch (this.tailMode) {
-        case 'raise': la = -2.0 - (u - 0.5) * 1.0; len = 82 * this.s; break;
-        case 'whip': la = lerp(-2.4, 1.0, this.whipK) + (u - 0.5) * 0.9; len = 92 * this.s; break;
-        case 'flare': la = -1.57 + (u - 0.5) * 3.2 + Math.sin(t * 6 + i) * 0.08; len = 76 * this.s; break;
-        case 'back': la = Math.PI + (u - 0.5) * 0.6 + Math.sin(t * 20 + i) * 0.08; break;
-        case 'droop': la = Math.PI - 0.25 + (u - 0.5) * 0.5; break;
-        default: la = Math.PI + 0.35 - (u - 0.5) * 1.1 + Math.sin(t * 2.5 + i * 0.7) * 0.12;
-      }
-      const wa = f > 0 ? la : Math.PI - la;
-      const ex = hip.x + Math.cos(wa) * len, ey = hip.y + Math.sin(wa) * len;
-      const cx = hip.x + Math.cos(wa + 0.5 * f) * len * 0.6, cy = hip.y + Math.sin(wa + 0.5 * f) * len * 0.6;
-      ctx.strokeStyle = this.flash > 0 ? '#fff' : '#f4efe6'; ctx.lineCap = 'round';
-      ctx.lineWidth = 11 * this.s;
-      ctx.beginPath(); ctx.moveTo(hip.x, hip.y); ctx.quadraticCurveTo(cx, cy, ex, ey); ctx.stroke();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = this.tailMode === 'raise' || this.tailMode === 'whip' ? 'rgba(255,140,140,0.8)' : 'rgba(127,216,255,0.75)';
-      ctx.beginPath(); ctx.arc(ex, ey, 7 * this.s, 0, TAU); ctx.fill();
-      ctx.globalCompositeOperation = 'source-over';
-    }
-  }
-  drawFox(ctx) {
-    const x = this.x, y = this.gy - 24, f = this.facing;
-    ctx.save(); ctx.translate(x, y); ctx.scale(f, 1);
-    const run = Math.sin(G.time * 30) * 6;
-    ctx.fillStyle = this.flash > 0 ? '#fff' : '#f4efe6';
-    for (let i = 0; i < this.tails(); i++) {
-      ctx.save(); ctx.rotate(Math.PI + (i - this.tails() / 2) * 0.09);
-      ctx.beginPath(); ctx.ellipse(32, 0, 30, 6, 0, 0, TAU); ctx.fill(); ctx.restore();
-    }
-    ctx.beginPath(); ctx.ellipse(0, 0, 30, 12, 0, 0, TAU); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(22, -14); ctx.lineTo(48, -2); ctx.lineTo(24, 6); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(24, -12); ctx.lineTo(28, -26); ctx.lineTo(34, -10); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#f4efe6'; ctx.lineWidth = 5; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(14, 6); ctx.lineTo(18 + run, 22); ctx.moveTo(-16, 6); ctx.lineTo(-20 - run, 22); ctx.stroke();
-    ctx.fillStyle = '#d22a3c'; ctx.beginPath(); ctx.arc(34, -6, 2, 0, TAU); ctx.fill();
-    ctx.restore();
-  }
-  draw(ctx) {
-    if (!this.isClone) this.drawShadow(ctx);
-    ctx.globalAlpha = clamp(this.alpha, 0, 1) * (this.isClone ? 0.92 + Math.sin(G.time * 13) * 0.05 : 1);
-    if (this.fox) { this.drawFox(ctx); ctx.globalAlpha = 1; return; }
-    if (this.state === 'lungeW') {
-      ctx.fillStyle = 'rgba(127,216,255,0.25)';
-      ctx.fillRect(Math.min(this.x, this.x + this.facing * 900), this.gy - 6, 900, 6);
-    }
-    this.drawTails(ctx);
-    drawFigure(ctx, this.pose, this.style, this.facing, this.flash > 0);
-    if (this.orbs) {
-      ctx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < this.orbs; i++) {
-        const a = G.time * 4 + (i * TAU) / this.orbs;
-        const ox = this.x + Math.cos(a) * 36, oy = this.y + Math.sin(a) * 36;
-        const gr = ctx.createRadialGradient(ox, oy, 1, ox, oy, 14);
-        gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(127,216,255,0)');
-        ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(ox, oy, 14, 0, TAU); ctx.fill();
-      }
-      ctx.globalCompositeOperation = 'source-over';
-    }
-    if (this.state === 'stagger') drawStars(ctx, this.pose.head.x, this.pose.head.y - 16, G.time, 13);
-    ctx.globalAlpha = 1;
-  }
+  *vanish() { this.ghost = 1; FX.smoke(a_.copy(this.pos).setY(this.pos.y + 1), 14, '#8ab8d8', 1.2, 0.7, 0.6); Sound.at(this.pos, 'poof'); this.hide(true); let t = 0; this.set('gone'); while (t < 0.42 / this.S) t += yield; }
+  appear(x, z) { const p = this.clampA(a_.set(x, 0, z), 2); this.pos.set(p.x, G.world.height(p.x, p.z) + this.hoverY, p.z); this.vel.set(0, 0, 0); this.yaw = this.toP(); this.hide(false); this.ghost = 0; FX.smoke(b_.copy(this.pos).setY(this.pos.y + 1), 14, '#8ab8d8', 1.2, 0.7, 0.6); FX.glow(b_, 1.6, '#6ac8ff', 0.2, 2); Sound.at(this.pos, 'poof'); }
+  *blink() { yield* this.vanish(); const P = this.P, a = P.yaw + pick([-1, 1]) * rand(1.4, 2.8), r = rand(2.4, 3.2); this.appear(P.pos.x - Math.sin(a) * r, P.pos.z - Math.cos(a) * r); Sound.at(this.pos, 'fox'); if (Math.random() < 0.7) yield* this.whip(); else yield* this.orbs(3); }
+  *whip() { this.set('wind'); this.atk = {}; this.mode = 'flare'; let t = 0, told = false; const W = 0.6 / this.S; while (t < W) { const dt = yield; t += dt; this.face(dt, 10); this.o.air = true; this.o.crouch = 0.3; this.ps = { k: 'low' }; this.whipA = -2.6; if (!told && t > W - 0.3) { told = true; this.tell(false); } if (this.flat() > 2.6) this.want.copy(this.fwd()).multiplyScalar(4); } this.set('strike'); this.mode = 'whip'; Sound.at(this.pos, 'airBig'); t = 0; let hit = false; while (t < 0.3) { t += yield; this.o.air = true; this.whipA = lerp(-2.4, 2.4, easeOut(t / 0.3)); this.o.twist = lerp(-0.9, 0.9, t / 0.3); this.want.copy(this.fwd()).multiplyScalar(5); if (!hit && t > 0.09) { hit = true; const r = this.land({ range: 3, arc: 1.7, dmg: 1, kb: 9 }); if (r === 'perfect' || r === 'clash') return; } } this.mode = 'rest'; this.set('rec'); yield* this.wait(0.7 / this.S, () => { this.o.air = true; this.ps = { k: 'low' }; }); }
+  // only one of them has a shadow
+  *split() { yield* this.vanish(); const P = this.P, a0 = rand(0, TAU), o = [0, 1, 2].sort(() => Math.random() - 0.5), at = (i) => { const a = a0 + (i * TAU) / 3; return [P.pos.x + Math.sin(a) * 6.5, P.pos.z + Math.cos(a) * 6.5]; }; for (const c of this.clones) c.poof(); this.clones = []; for (const i of this.p2 ? [1, 2] : [1, 2]) { const [x, z] = at(o[i]), p = this.clampA(new V3(x, 0, z), 2), c = new Kitsune(p.x, p.z, 0, this.A, this.T, this); c.yaw = c.toP(); c.maxHp = c.hp = 1; G.foes.push(c); this.clones.push(c); FX.smoke(b_.copy(c.pos).setY(c.pos.y + 1), 12, '#8ab8d8', 1.2, 0.7, 0.6); } const [x, z] = at(o[0]); this.appear(x, z); FX.text(null, 'Only one of us is real~', '#ffd0e0', 18, { bubble: true, y: -0.2, life: 1.6 }); yield* this.breathe(0.4); yield* this.orbs(2); }
+  takeCut(h) { if (this.dead || this.ghost > 0) return 'miss'; if (this.clone) { FX.text(h.p, 'FAKE', '#7fd8ff', 24, { font: 'mincho' }); this.poof(); if (h.kind !== 'shot') { const p = this.pos.clone().setY(this.pos.y + 1.6); G.shots.push(new Shot('orb', p, new V3(rand(-3, 3), 6, rand(-3, 3)), { src: this.master })); } return 'hit'; } const had = this.clones.length; const r = super.takeCut(h); if (had && (r === 'hit' || r === 'kill')) { for (const c of this.clones) c.poof(); this.clones = []; if (!this.dead && r === 'hit') { FX.text(a_.set(this.pos.x, this.pos.y + this.h + 0.3, this.pos.z), 'FOUND YOU', '#ffe14a', 26, { font: 'mincho' }); this.go(this.stagger(1.3)); } } return r; }
+  *stagger(T, down) { this.mode = 'rest'; this.isFox(false); this.fly = false; yield* super.stagger(T, down); this.fly = true; this.vel.y = 3; }
+  onParried(s, p) { this.hide(false); super.onParried(s, p); }
+  // four legs, one straight line, three times
+  *foxRun() { const n = this.p2 ? 3 : 2; this.isFox(true); this.hoverY = 0; for (let i = 0; i < n; i++) { this.set('wind'); this.atk = {}; let t = 0, told = false; const W = (i ? 0.5 : 0.75) / this.S, sp = 21; while (t < W) { const dt = yield; t += dt; if (W - t > 0.1) this.face(dt, 13); FX.flame(this.pos.x + rand(-0.4, 0.4), this.pos.y + rand(0, 0.8), this.pos.z + rand(-0.4, 0.4), 0.7, '#6ac8ff'); const tr = this.flat() / sp; if (!told && t > W + tr - 0.4) { told = true; FX.glint(a_.copy(this.pos).setY(this.pos.y + 1.2).addScaledVector(this.fwd(), 0.9).clone(), '#fff6d8', 1.1); this.tellK = 0.4; Sound.at(this.pos, 'tell'); } } this.set('strike'); Sound.at(this.pos, 'fox'); const f = this.fwd().clone(), L = this.flat() + 5; let gone = 0, hit = false; this.ghost = 1; while (gone < L) { const dt = yield; gone += sp * dt; this.want.copy(f).multiplyScalar(sp); this.vel.x = this.want.x; this.vel.z = this.want.z; for (let k = 0; k < 2; k++) FX.flame(this.pos.x + rand(-0.3, 0.3), this.pos.y + rand(0, 1), this.pos.z + rand(-0.3, 0.3), 0.9, '#6ac8ff'); if (!hit && this.flat() < 1.45 && this.P.pos.y - this.pos.y < 1.3) { hit = true; const r = this.P.receive({ src: this, x: this.pos.x - f.x * 1.5, z: this.pos.z - f.z * 1.5, dmg: 1, name: this.name2, kb: 9 }); if (r === 'perfect' || r === 'clash') return; } if (Math.hypot(this.pos.x + f.x - this.A.x, this.pos.z + f.z - this.A.z) > this.A.r - 1.2) break; } this.ghost = 0; this.vel.multiplyScalar(0.3); } this.isFox(false); this.hoverY = 0.35; this.set('rec'); yield* this.wait(0.8 / this.S, () => { this.o.crouch = 0.4; this.ps = { k: 'low' }; }); }
+  *spiral() { yield* this.vanish(); this.hoverY = 2.6; this.appear(this.A.x, this.A.z); this.set('wind'); this.atk = { ranged: true }; this.mode = 'flare'; this.tell(false); let t = 0, st = 0, a = rand(0, 6); while (t < 4) { const dt = yield; t += dt; this.o.air = true; this.yaw += dt * 2.5; this.ps = { k: 'custom', wr: 9, f: this.cast }; if (t > 0.7 && (st -= dt) <= 0) { st = 0.15; a += 0.31; for (let i = 0; i < 3; i++) { const q = a + (i * TAU) / 3, d = new V3(Math.sin(q), 0, Math.cos(q)), p = this.pos.clone().addScaledVector(d, 0.8); p.y = G.world.height(this.pos.x, this.pos.z) + 1.15; G.shots.push(new Shot('orb', p, d.multiplyScalar(6.4), { src: this, life: 3, homing: 0, pink: i === 0 })); } if (Math.random() < 0.4) Sound.at(this.pos, 'fire1'); } } this.hoverY = 0.35; this.mode = 'rest'; yield* this.wait(1, () => { this.o.air = true; this.ps = { k: 'low' }; }); }
 }
 
-function makeBoss(type, x, gy) {
-  switch (type) {
-    case 'ronin': return new Ronin(x, gy);
-    case 'shogun': return new Ronin(x, gy, { s: 1.4, hp: 84, spd: 1.1, bladeLen: 100, style: STYLES.shogun, name: 'KUROGANE', title: 'the Iron Shogun', kanji: '将軍', rain: true, phaseLine: 'Kneel.' });
-    case 'oni': return new Oni(x, gy);
-    case 'tengu': return new Tengu(x, gy);
-    case 'kitsune': return new Kitsune(x, gy);
-  }
-  return null;
-}
+const DATA = {
+  ronin: { C: Ronin, style: 'ronin', name: 'KAITO', title: 'the Wandering Blade', kanji: '浪人', killer: 'Kaito', hp: 76, answer: ['counterStance', 'backStep', 'twoCut'], s: 1.1, speed: 4.6, weapon: 'katana', wlen: 0.84, voice: 0.93, cracks: 4, guard: 0.36, hold: 3.6, mass: 2, line2: 'Enough games.', aura: '#ff4a30', atks: [DUEL.b] },
+  shogun: { C: Ronin, style: 'shogun', name: 'KUROGANE', title: 'the Iron Shogun', kanji: '将軍', killer: 'the Iron Shogun', hp: 128, answer: ['counterStance', 'lowCut', 'twoCut'], s: 1.3, S: 1.1, speed: 4.8, weapon: 'katana', wlen: 0.96, voice: 0.78, cracks: 5, guard: 0.4, hold: 4, mass: 3, rain: true, poise: true, line2: 'Kneel.', aura: '#ff2a20', atks: [DUEL.b] },
+  oni: { C: Oni, name: 'GŌKI', title: 'Red Oni of the Pass', kanji: '鬼', killer: 'Gōki', hp: 72, answer: ['stomp', 'sweep'], s: 2.1, beast: true, voice: 0.66, wide: 1.25, speed: 3.1, weapon: 'club', wlen: 1.25, cracks: 99, hold: 4.2, mass: 6, poise: true, line2: 'GRAAAAAH!!', aura: '#ff6a20', rest: [0.6, 1.2], atks: [], trailCol: '#ffd0a0' },
+  tengu: { C: Tengu, name: 'KARASU', title: 'Tengu of the Crow Peaks', kanji: '天狗', killer: 'Karasu', hp: 84, answer: ['takeOff', 'duel2'], s: 1.2, speed: 5, weapon: 'katana', wlen: 0.8, voice: 0.86, cracks: 3, guard: 0.3, hold: 3.8, mass: 2, line2: 'KAAAAAW!!', aura: '#a8c8ff', atks: [DUEL.b] },
+  kitsune: { C: Kitsune, name: 'KUZUNOHA', title: 'the Nine-Tailed', kanji: '狐', killer: 'Kuzunoha', hp: 66, answer: ['blink', 'whip'], s: 1.05, speed: 5, woman: true, voice: 0.98, weapon: null, wlen: 0, cracks: 99, hold: 5.5, mass: 1.6, line2: "Now let's play properly~", aura: '#6ac8ff', atks: [] },
+};
+export function makeBoss(type, x, z, yaw, A) { const T = DATA[type]; return new T.C(x, z, yaw, A, T); }
+export const warmBoss = (type, x, z) => [makeBoss(type, x, z, 0, { x, z, r: 15, y: 0 })];

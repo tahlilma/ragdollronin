@@ -1,38 +1,32 @@
-'use strict';
-// ---------- core constants & math ----------
-const TAU = Math.PI * 2;
-const STEP = 1 / 120;      // fixed physics step
-const GRAV = 2000;         // px/s^2
-const T = 40;              // tile size
+// Shared maths, settings and input. Units are metres and seconds; Y is up; yaw 0 looks down -Z.
+export const TAU = Math.PI * 2;
+export const GRAV = 21;
 
-// player preferences (persisted)
-const Settings = { gore: true };
-try { Settings.gore = localStorage.getItem('rr-gore') !== '0'; } catch (e) { /* storage blocked */ }
+export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+export const lerp = (a, b, t) => a + (b - a) * t;
+export const rand = (a = 0, b = 1) => a + Math.random() * (b - a);
+export const randi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
+export const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+export const sgn = (v) => (v < 0 ? -1 : 1);
+export const approach = (v, t, d) => (v < t ? Math.min(v + d, t) : Math.max(v - d, t));
+export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+export const easeOut = (t) => 1 - (1 - t) * (1 - t);
+export const easeOut3 = (t) => 1 - Math.pow(1 - t, 3);
+export const easeIn = (t) => t * t;
+export const easeInOut = (t) => t * t * (3 - 2 * t);
+// frame-rate independent smoothing: how far to move toward a target this frame
+export const damp = (rate, dt) => 1 - Math.exp(-rate * dt);
 
-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-const lerp = (a, b, t) => a + (b - a) * t;
-const rand = (a = 0, b = 1) => a + Math.random() * (b - a);
-const randi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
-const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-const sgn = (v) => (v < 0 ? -1 : 1);
-const approach = (v, t, d) => (v < t ? Math.min(v + d, t) : Math.max(v - d, t));
-const easeOut = (t) => 1 - (1 - t) * (1 - t);
-const easeIn = (t) => t * t;
-
-function angDiff(a, b) {
+export function angDiff(a, b) {
   let d = (b - a) % TAU;
   if (d > Math.PI) d -= TAU;
   else if (d < -Math.PI) d += TAU;
   return d;
 }
+// yaw of the direction (dx, dz); forward for a yaw is (-sin, -cos)
+export const yawOf = (dx, dz) => Math.atan2(-dx, -dz);
 
-function hash2(x, y) {
-  let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263)) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-
-function mulberry32(a) {
+export function mulberry32(a) {
   return function () {
     a |= 0; a = (a + 0x6d2b79f5) | 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
@@ -40,124 +34,113 @@ function mulberry32(a) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-
-// segment AB vs segment CD -> t along AB or -1
-function segSeg(ax, ay, bx, by, cx, cy, dx, dy) {
-  const rX = bx - ax, rY = by - ay, sX = dx - cx, sY = dy - cy;
-  const den = rX * sY - rY * sX;
-  if (Math.abs(den) < 1e-9) return -1;
-  const t = ((cx - ax) * sY - (cy - ay) * sX) / den;
-  const u = ((cx - ax) * rY - (cy - ay) * rX) / den;
-  return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? t : -1;
+export function hash2(x, y) {
+  let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+// value noise, optionally tiling every `per` cells
+export function vnoise(x, y, per = 0) {
+  const xi = Math.floor(x), yi = Math.floor(y);
+  let u = x - xi, v = y - yi;
+  u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+  const w = per ? (n) => ((n % per) + per) % per : (n) => n;
+  const a = hash2(w(xi), w(yi)), b = hash2(w(xi + 1), w(yi)), c = hash2(w(xi), w(yi + 1)), d = hash2(w(xi + 1), w(yi + 1));
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+export function fbm(x, y, oct = 4, per = 0) {
+  let s = 0, a = 0.5, n = 0;
+  for (let i = 0; i < oct; i++) { s += a * vnoise(x, y, per); n += a; a *= 0.5; x *= 2; y *= 2; per *= 2; }
+  return s / n;
 }
 
-// segment vs axis aligned rect {x,y,w,h} (Liang-Barsky) -> entry t or -1
-function segRect(ax, ay, bx, by, r) {
-  let t0 = 0, t1 = 1;
-  const dx = bx - ax, dy = by - ay;
-  const p = [-dx, dx, -dy, dy];
-  const q = [ax - r.x, r.x + r.w - ax, ay - r.y, r.y + r.h - ay];
-  for (let i = 0; i < 4; i++) {
-    if (p[i] === 0) { if (q[i] < 0) return -1; }
-    else {
-      const t = q[i] / p[i];
-      if (p[i] < 0) { if (t > t1) return -1; if (t > t0) t0 = t; }
-      else { if (t < t0) return -1; if (t < t1) t1 = t; }
-    }
+// a spring that settles without overshoot jitter at any frame rate (semi-implicit, sub-stepped)
+export class Spring {
+  constructor(k = 180, c = 18) { this.k = k; this.c = c; this.x = 0; this.v = 0; }
+  kick(v) { this.v += v; }
+  update(dt, target = 0) {
+    const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n;
+    for (let i = 0; i < n; i++) { this.v += (-(this.x - target) * this.k - this.v * this.c) * h; this.x += this.v * h; }
+    return this.x;
   }
-  return t0;
+  reset() { this.x = this.v = 0; }
 }
 
-function pointSegDist(px, py, ax, ay, bx, by) {
-  const dx = bx - ax, dy = by - ay;
-  const l2 = dx * dx + dy * dy;
-  let t = l2 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0;
-  t = t < 0 ? 0 : t > 1 ? 1 : t;
-  return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
-}
+// ---------- persisted preferences ----------
+const DEFAULTS = { gore: true, sens: 1, fov: 92, quality: 'auto', shake: 1, invertY: false, direct: 'friends', ink: 1, music: 0.75, sfx: 1, keys: {} };
+export const Settings = Object.assign({}, DEFAULTS, {
+  save() { try { const o = {}; for (const k in DEFAULTS) o[k] = this[k]; localStorage.setItem('rr3-settings', JSON.stringify(o)); } catch (e) { /* storage blocked */ } },
+});
+try {
+  const s = JSON.parse(localStorage.getItem('rr3-settings') || '{}');
+  for (const k in DEFAULTS) if (typeof s[k] === typeof DEFAULTS[k] && s[k] !== null) Settings[k] = s[k];
+  for (const k in Settings.keys) if (typeof Settings.keys[k] !== 'string') delete Settings.keys[k];
+} catch (e) { /* storage blocked */ }
 
-function segSegDist(ax, ay, bx, by, cx, cy, dx, dy) {
-  if (segSeg(ax, ay, bx, by, cx, cy, dx, dy) >= 0) return 0;
-  return Math.min(
-    pointSegDist(ax, ay, cx, cy, dx, dy), pointSegDist(bx, by, cx, cy, dx, dy),
-    pointSegDist(cx, cy, ax, ay, bx, by), pointSegDist(dx, dy, ax, ay, bx, by));
-}
-
-const rectsOverlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-const inRect = (x, y, r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
-const grow = (r, m) => ({ x: r.x - m, y: r.y - m, w: r.w + 2 * m, h: r.h + 2 * m });
-
-// two-bone IK: returns middle joint. bend = +1/-1 picks side.
-function ik2(ax, ay, bx, by, l1, l2, bend) {
-  let dx = bx - ax, dy = by - ay;
-  let d = Math.hypot(dx, dy);
-  const maxd = l1 + l2 - 0.01;
-  if (d > maxd) { dx *= maxd / d; dy *= maxd / d; d = maxd; }
-  if (d < 1e-4) return { x: ax, y: ay + l1 };
-  const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
-  const h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
-  const ux = dx / d, uy = dy / d;
-  return { x: ax + ux * a - uy * h * bend, y: ay + uy * a + ux * h * bend };
-}
-
-// launch angle (screen coords) to hit (dx,dy) with speed v, gravity g. low arc.
-function ballisticAngle(dx, dy, v, g) {
-  const x = Math.max(1, Math.abs(dx)), y = -dy;
-  const v2 = v * v;
-  const disc = v2 * v2 - g * (g * x * x + 2 * y * v2);
-  const th = disc < 0 ? Math.PI / 4 : Math.atan((v2 - Math.sqrt(disc)) / (g * x));
-  return dx >= 0 ? -th : Math.PI + th;
-}
-
-// ---------- colour helpers ----------
-const _shadeCache = new Map();
-function shade(hex, amt) {
-  const key = hex + amt;
-  let v = _shadeCache.get(key);
-  if (v) return v;
-  const n = parseInt(hex.slice(1), 16);
-  let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
-  if (amt < 0) { r *= 1 + amt; g *= 1 + amt; b *= 1 + amt; }
-  else { r += (255 - r) * amt; g += (255 - g) * amt; b += (255 - b) * amt; }
-  v = `rgb(${r | 0},${g | 0},${b | 0})`;
-  _shadeCache.set(key, v);
-  return v;
-}
-function hexA(hex, a) {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
-}
+// ---------- keys ----------
+// The game is written in terms of the standard keys; rebinding swaps codes at the door, so nothing else has to know.
+export const BINDS = [['forward', 'Move forward', 'KeyW'], ['back', 'Move back', 'KeyS'], ['left', 'Move left', 'KeyA'], ['right', 'Move right', 'KeyD'], ['jump', 'Jump', 'Space'], ['dash', 'Dash', 'ShiftLeft'], ['cut', 'Cut, or hold for iai', 'Mouse0'], ['guard', 'Guard and parry', 'Mouse2'], ['thrust', 'Thrust', 'KeyV'], ['kick', 'Kick', 'KeyF'], ['plant', 'Plant the blade', 'KeyE'], ['frenzy', 'Frenzy', 'KeyQ'], ['taunt', 'Taunt', 'KeyT'], ['restart', 'Restart', 'KeyR'], ['mute', 'Mute', 'KeyM']];
+const NAMES = { Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'Right shift', ControlLeft: 'Ctrl', ControlRight: 'Right ctrl', AltLeft: 'Alt', AltRight: 'Right alt', CapsLock: 'Caps', Mouse0: 'Left click', Mouse1: 'Middle click', Mouse2: 'Right click', Mouse3: 'Mouse 4', Mouse4: 'Mouse 5', Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
+export const keyName = (c) => NAMES[c] || c.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');
 
 // ---------- input ----------
-const Input = {
-  keys: Object.create(null),
-  pressed: Object.create(null),
-  mx: 0, my: 0, ml: false, mr: false,
+export const Input = {
+  map: null,
+  remap() { const K = Settings.keys, m = {}; let any = false; for (const [id, , def] of BINDS) if (typeof K[id] === 'string' && K[id] !== def) { any = true; if (!m[def]) m[def] = ''; } if (any) for (const [id, , def] of BINDS) m[typeof K[id] === 'string' ? K[id] : def] = def; this.map = any ? m : null; this.releaseAll(); },
+  code(c) { const m = this.map; return m && m[c] !== undefined ? m[c] : c; },
+  keyFor(def) { const b = BINDS.find((q) => q[2] === def); return (b && Settings.keys[b[0]]) || def; },
+  // instructions written with the standard keys, said with yours
+  say(t) { if (!this.map) return t; return t.replace(/\b(LEFT CLICK|left click|RIGHT CLICK|SHIFT|SPACE|WASD|F|E|Q)\b/g, (w) => { const d = { 'LEFT CLICK': 'Mouse0', 'left click': 'Mouse0', 'RIGHT CLICK': 'Mouse2', SHIFT: 'ShiftLeft', SPACE: 'Space', F: 'KeyF', E: 'KeyE', Q: 'KeyQ' }[w]; return d ? keyName(this.keyFor(d)).toUpperCase() : ['KeyW', 'KeyA', 'KeyS', 'KeyD'].map((k) => keyName(this.keyFor(k)).toUpperCase()).join(' '); }); },
+  press(c) { if (c === 'Mouse0') this.ml = true; else if (c === 'Mouse2') this.mr = true; if (!this.keys[c]) this.pressed[c] = true; this.keys[c] = true; },
+  release(c) { if (c === 'Mouse0') this.ml = false; else if (c === 'Mouse2') this.mr = false; this.keys[c] = false; },
+  keys: Object.create(null), pressed: Object.create(null),
+  dx: 0, dy: 0, ml: false, mr: false, locked: false, canvas: null, onUnlock: null, free: false,
   down(...codes) { for (const c of codes) if (this.keys[c]) return true; return false; },
   take(...codes) {
     let r = false;
     for (const c of codes) if (this.pressed[c]) { this.pressed[c] = false; r = true; }
     return r;
   },
-  clear() { this.pressed = Object.create(null); },
-  init() {
+  look() { const r = [this.dx, this.dy]; this.dx = this.dy = 0; return r; },
+  clear() { this.pressed = Object.create(null); this.dx = this.dy = 0; },
+  releaseAll() { this.keys = Object.create(null); this.ml = this.mr = false; },
+  // raw mouse input where the browser offers it (no OS acceleration)
+  async lock() {
+    if (this.free || this.locked) return true;
+    try {
+      try { await this.canvas.requestPointerLock({ unadjustedMovement: true }); }
+      catch (e) { if (e && e.name === 'NotSupportedError') await this.canvas.requestPointerLock(); else throw e; }
+      return true;
+    } catch (e) { return false; } // Chrome refuses for about a second after Esc: the caller offers a click
+  },
+  unlock() { if (document.pointerLockElement) document.exitPointerLock(); },
+  init(canvas) {
+    this.canvas = canvas;
     addEventListener('keydown', (e) => {
-      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return; // typing a name
-      if (!this.keys[e.code]) this.pressed[e.code] = true;
-      this.keys[e.code] = true;
-      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') && e.target.type !== 'range') return;
+      if (!e.repeat) this.press(this.code(e.code));
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code) && document.body.classList.contains('in-game')) e.preventDefault(); // menus stay usable from the keyboard
+      if (this.locked && e.ctrlKey && e.code !== 'F5') e.preventDefault();
     });
-    addEventListener('keyup', (e) => { this.keys[e.code] = false; });
-    addEventListener('blur', () => { this.keys = Object.create(null); this.ml = this.mr = false; });
-    addEventListener('mousemove', (e) => { this.mx = e.clientX; this.my = e.clientY; });
+    addEventListener('keyup', (e) => this.release(this.code(e.code)));
+    addEventListener('blur', () => this.releaseAll());
+    document.addEventListener('pointerlockchange', () => {
+      this.locked = document.pointerLockElement === canvas;
+      this.dx = this.dy = 0;
+      if (!this.locked) { this.releaseAll(); if (this.onUnlock) this.onUnlock(); }
+    });
+    document.addEventListener('mousemove', (e) => {
+      if (!this.locked && !this.free) return;
+      // browsers occasionally report one absurd jump under pointer lock: drop it
+      if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return;
+      this.dx += e.movementX; this.dy += e.movementY;
+    });
     addEventListener('mousedown', (e) => {
-      if (e.button === 0) { this.ml = true; this.pressed.Mouse0 = true; }
-      if (e.button === 2) { this.mr = true; this.pressed.Mouse2 = true; }
+      if (!this.locked && !this.free) return;
+      this.press(this.code('Mouse' + e.button)); if (e.button) e.preventDefault();
     });
-    addEventListener('mouseup', (e) => {
-      if (e.button === 0) this.ml = false;
-      if (e.button === 2) this.mr = false;
-    });
+    addEventListener('mouseup', (e) => { if (e.button > 2) e.preventDefault(); this.release(this.code('Mouse' + e.button)); });
+    this.remap();
     addEventListener('contextmenu', (e) => e.preventDefault());
   },
 };

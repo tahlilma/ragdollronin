@@ -1,8 +1,8 @@
 {
   "name": "ragdoll-ronin",
-  "version": "2.0.0",
+  "version": "4.0.0",
   "private": true,
-  "description": "Physics samurai side-scroller with online duels",
+  "description": "First-person samurai game with ragdoll physics and online duels",
   "scripts": {
     "start": "node start.js",
     "serve": "npx --yes serve -l 3000",

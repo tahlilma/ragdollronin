@@ -4,112 +4,228 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ragdoll Ronin</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<meta name="description" content="A brutal first-person samurai game for the browser. Parry, shatter and dismember your way through ten chapters and five bosses, or settle it in an online duel.">
+<meta name="theme-color" content="#05070c">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Ragdoll Ronin">
+<meta property="og:description" content="A brutal first-person samurai game for the browser. Ten chapters, five bosses, online duels.">
+<meta property="og:image" content="img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="img/icon.png">
+<link rel="preload" href="fonts/mincho-800.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<link rel="modulepreload" href="vendor/three.module.min.js">
+<link rel="modulepreload" href="js/audio.js">
+<link rel="modulepreload" href="js/bosses.js">
+<link rel="modulepreload" href="js/enemies.js">
+<link rel="modulepreload" href="js/field.js">
+<link rel="modulepreload" href="js/figure.js">
+<link rel="modulepreload" href="js/fx.js">
+<link rel="modulepreload" href="js/game.js">
+<link rel="modulepreload" href="js/geo.js">
+<link rel="modulepreload" href="js/gfx.js">
+<link rel="modulepreload" href="js/gore.js">
+<link rel="modulepreload" href="js/hud.js">
+<link rel="modulepreload" href="js/levels.js">
+<link rel="modulepreload" href="js/link.js">
+<link rel="modulepreload" href="js/menu.js">
+<link rel="modulepreload" href="js/cine.js">
+<link rel="modulepreload" href="js/music.js">
+<link rel="modulepreload" href="js/net.js">
+<link rel="modulepreload" href="js/player.js">
+<link rel="modulepreload" href="js/projectiles.js">
+<link rel="modulepreload" href="js/props.js">
+<link rel="modulepreload" href="js/ragdoll.js">
+<link rel="modulepreload" href="js/rigs.js">
+<link rel="modulepreload" href="js/rooms.js">
+<link rel="modulepreload" href="js/score.js">
+<link rel="modulepreload" href="js/state.js">
+<link rel="modulepreload" href="js/util.js">
+<link rel="modulepreload" href="js/world.js">
 </head>
 <body>
 <canvas id="game"></canvas>
+<canvas id="hud"></canvas>
+<div id="curtain" class="on"><div class="loading"><div class="load">浪人</div><div class="track-bar"><i id="bar"></i></div><p id="tip"></p></div></div>
+<noscript><p class="plain">Ragdoll Ronin runs on JavaScript. Turn it on for this page and reload.</p></noscript>
 
 <div id="ui">
   <section id="title" class="screen">
-    <div class="panel title-panel">
-      <div class="kanji-big">浪人</div>
-      <h1>RAGDOLL RONIN</h1>
-      <p class="tag">a wobbly samurai tragedy in five acts</p>
-      <button id="continueBtn" class="continue" data-act="continue">Begin the tale</button>
-      <div id="stages" class="stages"></div>
-      <div class="title-row">
+    <div class="title-wrap">
+      <div class="brand">
+        <div class="kanji-big">浪人</div>
+        <h1>RAGDOLL RONIN</h1>
+        <p class="tag">a samurai tragedy in five acts, seen through your own eyes</p>
+        <p id="needMouse" class="need" hidden>This one needs a mouse and a keyboard. Come back on a computer.</p>
+        <button id="continueBtn" class="continue" data-act="continue">Begin the tale</button>
+        <div class="menu">
+          <button class="small ghost" data-act="help">How to play</button>
+          <button class="small ghost" data-act="settings">Settings</button>
+          <button class="small ghost" data-act="musicRoom">Music room</button>
+          <button class="small ghost" data-act="credits">Credits</button>
+        </div>
+      </div>
+      <div class="cols">
+        <div id="stages" class="stages"></div>
+        <div class="card field">
+          <div class="fk">百人</div>
+          <div class="ft"><h3>THE FIELD OF A HUNDRED <small>endless waves</small></h3><p id="fieldBest"></p></div>
+          <button class="small" data-act="field">Hold the field</button>
+        </div>
         <div class="card pvp">
-          <h3>ONLINE DUEL <small>PvP · up to 8 samurai per room</small></h3>
+          <h3>ONLINE DUEL <small>up to 8 samurai per room, first to 10</small></h3>
           <div class="pvp-row">
-            <input id="pvpName" maxlength="16" placeholder="Your name" autocomplete="off" spellcheck="false">
-            <input id="pvpRoom" class="room" maxlength="24" placeholder="Room (optional)" autocomplete="off" spellcheck="false">
+            <input id="pvpName" maxlength="16" placeholder="Your name" aria-label="Your name" autocomplete="off" spellcheck="false">
+            <input id="pvpRoom" class="room" maxlength="21" placeholder="Room (optional)" aria-label="Room code" autocomplete="off" spellcheck="false">
             <button class="small" data-act="pvp">Join duel</button>
           </div>
           <p id="pvpHint" class="pvp-hint"></p>
           <p id="pvpMsg" class="pvp-msg"></p>
         </div>
-        <div class="card side">
-          <button class="small ghost" data-act="help">How to play</button>
-          <button class="small ghost" data-act="musicRoom">♪ Koto music room</button>
-          <button class="small ghost" data-act="mute" id="muteBtn">Sound: on (M)</button>
-          <button class="small ghost" data-act="gore" id="goreBtn">Gore: on</button>
-        </div>
       </div>
-      <p class="warn">Fast swings cut. Slow swings bonk. Dying anywhere restarts the whole chapter.</p>
     </div>
   </section>
 
   <section id="help" class="screen hidden">
-    <div class="panel">
+    <div class="panel wide">
       <h2>HOW TO PLAY</h2>
       <div class="controls">
-        <div><kbd>Mouse</kbd> swing your blade</div>
-        <div><kbd>A</kbd><kbd>D</kbd> move</div>
-        <div><kbd>Space</kbd> jump / double jump</div>
-        <div><kbd>Shift</kbd> dash (invincible)</div>
-        <div><kbd>Right-click</kbd> plant the blade tip in stone</div>
-        <div>…then move the <kbd>Mouse</kbd> to pivot around it</div>
-        <div><kbd>W</kbd><kbd>S</kbd> shorten / lengthen grip</div>
-        <div><kbd>Space</kbd> while planted: vault</div>
-        <div><kbd>S</kbd> drop through ledges</div>
-        <div><kbd>F</kbd> kick (no damage, huge shove)</div>
-        <div><kbd>Hold left-click</kbd> charge iai · release to dash-cut</div>
-        <div><kbd>Q</kbd> frenzy (when bloodlust is full)</div>
-        <div><kbd>Esc</kbd> pause · <kbd>R</kbd> restart · <kbd>M</kbd> mute</div>
-        <div><kbd>T</kbd> taunt (online duel)</div>
+        <div><kbd data-key="KeyW">W</kbd><kbd data-key="KeyA">A</kbd><kbd data-key="KeyS">S</kbd><kbd data-key="KeyD">D</kbd> move</div>
+        <div><kbd data-key="Space">Space</kbd> jump, and again in the air</div>
+        <div><kbd data-key="Mouse0">Left click</kbd> cut; flick the mouse to aim the stroke</div>
+        <div><kbd data-key="Mouse2">Right click</kbd> guard; tap it just in time to parry</div>
+        <div>Hold <kbd data-key="Mouse0">Left click</kbd> sheathe and charge an iai, release to strike</div>
+        <div><kbd data-key="ShiftLeft">Shift</kbd> dash; nothing can touch you for a moment</div>
+        <div><kbd data-key="KeyF">F</kbd> kick</div>
+        <div><kbd data-key="KeyV">V</kbd> or <kbd>Middle click</kbd> thrust</div>
+        <div><kbd data-key="KeyE">E</kbd> plant the blade: hold on, or climb</div>
+        <div><kbd data-key="KeyQ">Q</kbd> frenzy, when bloodlust is full</div>
+        <div><kbd data-key="KeyR">R</kbd> restart · <kbd data-key="KeyT">T</kbd> taunt, or flick the blood off</div>
+        <div><kbd data-key="KeyM">M</kbd> mute · <kbd>Esc</kbd> pause</div>
       </div>
+      <h3 class="tips-h">Steel</h3>
       <ul class="tips">
-        <li>Your blade sweeps right through stone, so full 360° swings are fine. Hold right-click as the tip meets rock to bite it in and pivot.</li>
-        <li>Swing <b>into</b> an enemy's blade while it attacks to <b>parry</b> and stagger them. Holding still only blocks.</li>
-        <li>After a parry you have a brief <b>riposte</b>: your next hit is a guaranteed critical. Parry right as the swing starts for a <b>perfect</b> parry (longer stagger and window).</li>
-        <li><b>Perfect parries crack weapons.</b> Crack a blade enough times (3 for most samurai, more for heavies and bosses) and it <b>shatters</b>: shorter reach and less damage for the rest of the fight. The shock leaves them open, so the next hit is an <b>EXECUTION</b>. Online, rivals can break your blade too.</li>
-        <li><b>Bloodlust and Frenzy:</b> kills, ring-outs and perfect parries fill the five blood pips; getting hit wipes them, and they drain if you dawdle. At five, press <kbd>Q</kbd> for a 6-second <b>Frenzy</b>: +1 damage on every cut, and the first kill heals 1 HP. The price: every blow that lands on you hits 1 harder, a hit ends it on the spot, and when it burns out you are left winded with no ki. It is a gamble, not a power-up.</li>
-        <li><b>Ambushes:</b> on the road, gates slam shut and waves drop in. Clear them all to open the way and catch your breath (+1 HP).</li>
-        <li><b>Spearmen</b> out-reach you: parry the thrust or punish the long recovery. <b>Shinobi</b> are fast and fragile, flip away after striking, and throw shuriken you can swat back.</li>
-        <li><b>Kicks</b> don't hurt, but they send people flying, and further the more hurt they are. Kick rivals into pits and spikes. A kick also breaks the Ronin's counter stance.</li>
-        <li><b>Iai draw-cut:</b> hold left-click to sheathe and charge, then release to dash-cut toward the cursor: 2 damage, 3 past 60% charge, and a lethal 4 at full charge that dismembers on a kill. But it costs 35 ki and has a cooldown. While charging you crawl and can't swing or parry, and rivals see and hear it coming. A fast counter-swing parries it, and a miss leaves you wide open.</li>
-        <li>Swat arrows, feathers and foxfire with a fast swing to send them back. Boulders need a <i>very</i> fast one.</li>
-        <li>Ki drains if you flail nonstop. Run dry and you're winded.</li>
-        <li>In online duels, the faster blade wins a clash and staggers the other samurai. Use a room code to duel privately with friends.</li>
+        <li><b>Watch the glint.</b> Every blade flashes just before it falls. Raise your guard at that moment for a <b>perfect parry</b>: it staggers them, and your next cut is a <b>riposte</b>, always critical. Holding your guard only blocks, and that eats ki.</li>
+        <li><b>Red 危 means you cannot parry it.</b> Dash through or get out of the way.</li>
+        <li><b>Perfect parries crack blades.</b> Crack one enough times and it shatters. A man with a broken sword, marked 斬, is one cut from an <b>execution</b>.</li>
+        <li><b>Do not flail.</b> Every cut costs ki. Run dry and you stand there gasping. Foes who are cut at without pause start guarding and countering.</li>
+        <li><b>Kicks</b> hardly hurt, but they break a guard and send people flying, further the more wounded they are. Cliffs, spikes, fires and lava do the rest.</li>
+        <li><b>Iai:</b> 2 damage, 3 past 60% charge, 4 at full. It costs 35 ki, a raised guard catches it, and a miss leaves you wide open.</li>
+        <li><b>The thrust</b> has reach but no width, and costs 22 ki. Anyone reeling or badly hurt stays on the blade: he takes the next blow for you while your ki lasts. Cut to rip the sword out through his side, kick to send him into his friends.</li>
+        <li><b>Frenzy</b> is a gamble. Six seconds of +1 damage, and the first kill heals you. But every blow you take lands 1 harder, one hit ends it, and when it burns out you are left with no ki.</li>
+        <li><b>Take an arm</b> and he can no longer guard, but he bleeds, and he attacks like a man with nothing to lose.</li>
+        <li><b>Terror:</b> open someone up in front of his friends and one or two of them lose their nerve for a second. Heads can be kicked, too.</li>
+        <li><b>Arrows</b> can be cut down. Parry one perfectly and it goes back where it came from.</li>
+        <li>Dying anywhere restarts the whole chapter. Shrines heal you once.</li>
       </ul>
+      <h3 class="tips-h">The world is a weapon</h3>
+      <ul class="tips">
+        <li><b>Bells</b> deafen everyone near them who was not expecting it. You were.</li>
+        <li><b>Powder kegs</b> can be cut or kicked. Do it from further away than you think.</li>
+        <li><b>Paper screens</b> show who is waiting behind them. Cut through both.</li>
+        <li><b>Sleeping men</b> wake if you run. Walk with your guard up and they never will.</li>
+        <li><b>Barred doors</b> open for a boot, and ropes for a blade.</li>
+        <li><b>Boards that sing,</b> stones that crumble, ground that glows: keep moving.</li>
+      </ul>
+      <button class="ghost" data-act="back">Back</button>
+    </div>
+  </section>
+
+  <section id="settings" class="screen hidden">
+    <div class="panel wide">
+      <h2>SETTINGS</h2>
+      <div class="set-cols">
+        <div class="set-box">
+          <h3>Picture</h3>
+          <div class="set">
+            <label for="setFov">Field of view</label><input id="setFov" type="range" min="70" max="115" step="1"><span id="setFovV"></span>
+            <label for="setShake">Camera motion</label><input id="setShake" type="range" min="0" max="1.25" step="0.05"><span id="setShakeV"></span>
+            <label for="setInk">Ink and print look</label><input id="setInk" type="range" min="0" max="1" step="0.05"><span id="setInkV"></span>
+          </div>
+          <div class="qual" role="group" aria-label="Graphics detail"><span>Detail</span><button class="small ghost" data-act="quality" data-q="auto">Auto</button><button class="small ghost" data-act="quality" data-q="high">High</button><button class="small ghost" data-act="quality" data-q="medium">Medium</button><button class="small ghost" data-act="quality" data-q="low">Low</button></div>
+          <p class="note">Auto lowers the detail by itself if the frame rate drops.</p>
+          <button class="switch" role="switch" id="fullBtn" data-act="full"><span>Full screen</span><i></i></button>
+          <button class="switch" role="switch" id="goreBtn" data-act="gore"><span>Blood and dismemberment</span><i></i></button>
+        </div>
+        <div class="set-box">
+          <h3>Sound</h3>
+          <div class="set">
+            <label for="setMusic">Music</label><input id="setMusic" type="range" min="0" max="1" step="0.05"><span id="setMusicV"></span>
+            <label for="setSfx">Effects</label><input id="setSfx" type="range" min="0" max="1" step="0.05"><span id="setSfxV"></span>
+          </div>
+          <button class="switch" role="switch" id="sndBtn" data-act="sound"><span>Sound</span><i></i></button>
+          <h3>Online duels</h3>
+          <div class="qual lines" role="group" aria-label="Direct connections"><span>Direct connections</span><button class="small ghost" data-act="line" data-line="friends">Private rooms</button><button class="small ghost" data-act="line" data-line="always">Always</button><button class="small ghost" data-act="line" data-line="never">Never</button></div>
+          <p class="note">Going straight to your rival instead of through the server cuts the delay a lot, but their computer can see your IP address. "Private rooms" does it only where you shared a room code.</p>
+        </div>
+        <div class="set-box whole">
+          <h3>Mouse and keys</h3>
+          <div class="set">
+            <label for="setSens">Mouse sensitivity</label><input id="setSens" type="range" min="0.2" max="3" step="0.05"><span id="setSensV"></span>
+          </div>
+          <button class="switch" role="switch" id="invBtn" data-act="invert"><span>Invert up and down</span><i></i></button>
+          <div id="binds" class="binds"></div>
+          <button class="small ghost" id="bindReset" data-act="bindReset">Reset keys</button>
+        </div>
+      </div>
       <button class="ghost" data-act="back">Back</button>
     </div>
   </section>
 
   <section id="music" class="screen hidden">
     <div class="panel">
-      <h2>KOTO MUSIC ROOM</h2>
-      <p class="tag">Every track is composed and played live by plucked-string physics. Save any of them as a .wav.</p>
+      <h2>MUSIC ROOM</h2>
+      <p class="tag">Koto, shamisen, shakuhachi, taiko, and two very loud guitars.</p>
       <div id="trackList" class="tracks"></div>
       <button class="ghost" data-act="back">Back</button>
     </div>
   </section>
 
+  <section id="credits" class="screen hidden">
+    <div class="panel credits">
+      <h2>CREDITS</h2>
+      <p>The score was written for the game and is played by recordings of real instruments. Guitars, bass, drums and voices: Karoryfer Samples. Cello, erhu and a banjo doing its best shamisen: <a href="https://sfzinstruments.github.io/" target="_blank" rel="noopener">the sfz instruments project</a>. Koto (a Vietnamese đàn tranh), flutes, gongs and big drums: <a href="https://github.com/sgossner/VCSL" target="_blank" rel="noopener">the Versilian Community Sample Library</a>. All CC0. The full list is in <a href="music/CREDITS.md" target="_blank" rel="noopener">music/CREDITS.md</a>.</p>
+      <p>Sound effects by the generous people of <a href="https://opengameart.org" target="_blank" rel="noopener">OpenGameArt</a>, all CC0. The full list is in <a href="sfx/CREDITS.md" target="_blank" rel="noopener">sfx/CREDITS.md</a>.</p>
+      <p>Drawn with <a href="https://threejs.org" target="_blank" rel="noopener">Three.js</a> (MIT). Lettering: Shippori Mincho B1 and Zen Kaku Gothic New (<a href="fonts/OFL.txt" target="_blank" rel="noopener">SIL Open Font License</a>).</p>
+      <p>Every model, texture and place is made by the code as the game starts.</p>
+      <button class="ghost" data-act="back">Back</button>
+    </div>
+  </section>
+
   <section id="pause" class="screen hidden">
-    <div class="panel">
+    <div class="panel narrow">
       <h2 id="pauseTitle">PAUSED</h2>
-      <button data-act="resume">Resume</button>
-      <button data-act="restart" id="btnRestart">Restart stage</button>
-      <button data-act="quit" id="btnQuit">Quit to title</button>
+      <button data-act="resume" id="btnResume">Resume</button>
+      <button class="ghost" data-act="restart" id="btnRestart">Restart chapter</button>
+      <button class="ghost" data-act="settings">Settings</button>
+      <button class="ghost" data-act="help">How to play</button>
+      <button class="ghost" data-act="quit" id="btnQuit">Quit to title</button>
+    </div>
+  </section>
+
+  <section id="boon" class="screen hidden">
+    <div class="boon-wrap">
+      <h2 id="boonTitle"></h2>
+      <p class="tag">Choose one. Each takes something in return.</p>
+      <div id="boonCards" class="boons"></div>
+      <p class="note">Press 1, 2 or 3, or move the mouse and click</p>
     </div>
   </section>
 
   <section id="dead" class="screen hidden death" data-act="retry">
     <div class="kanji-death">死</div>
-    <h2>DEFEATED</h2>
     <p id="deathCause" class="cause"></p>
+    <p id="bossLeft" class="left"></p>
     <p id="taunt" class="taunt"></p>
     <p id="deathCount" class="count"></p>
-    <p class="hint">Click or press R to restart the stage</p>
+    <p class="hint">Click or press R to try again</p>
   </section>
 
   <section id="clear" class="screen hidden">
-    <div class="panel">
+    <div class="panel narrow">
       <div class="kanji-mid" id="clearKanji">勝</div>
-      <h2 id="clearTitle">STAGE CLEARED</h2>
+      <h2 id="clearTitle">SEAL BROKEN</h2>
       <p id="clearStats"></p>
       <button data-act="next">Continue</button>
       <button class="ghost" data-act="quit">Title</button>
@@ -140,19 +256,11 @@
 </div>
 
 <script src="js/config.js"></script>
-<script src="js/util.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/music.js"></script>
-<script src="js/world.js"></script>
-<script src="js/gfx.js"></script>
-<script src="js/figure.js"></script>
-<script src="js/fx.js"></script>
-<script src="js/projectiles.js"></script>
-<script src="js/player.js"></script>
-<script src="js/enemies.js"></script>
-<script src="js/bosses.js"></script>
-<script src="js/levels.js"></script>
-<script src="js/net.js"></script>
-<script src="js/game.js"></script>
+<script>
+// the only thing that can go wrong before the game is there to say so itself
+function noGame() { document.getElementById('curtain').innerHTML = location.protocol === 'file:' ? '<p>Browsers do not let games run straight from a file. Run "npm start" in the game folder instead.</p>' : '<p>The game did not load. Check your connection and reload, or try an up-to-date browser.</p>'; }
+if (!HTMLScriptElement.supports || !HTMLScriptElement.supports('importmap')) noGame();
+</script>
+<script type="module" src="js/game.js" onerror="noGame()"></script>
 </body>
 </html>

@@ -22,10 +22,12 @@ const os = require('os');
 const PORT = Number(process.env.PORT) || 8787;
 const ROOT = __dirname;
 const MAX_MSG = 64 * 1024;
+const MAX_ROOMS = 200;
 const MIME = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.html': 'text/html; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.woff2': 'font/woff2',
+  '.mjs': 'text/javascript; charset=utf-8', '.bin': 'application/octet-stream', '.m4a': 'audio/mp4', '.opus': 'audio/ogg', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json',
 };
 
 const log = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
@@ -62,8 +64,11 @@ const server = http.createServer((req, res) => {
   }
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('not found'); return; }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
-    fs.createReadStream(file).pipe(res);
+    const tag = `"${st.size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}"`; // so that 30 MB of music is only sent once
+    if (req.headers['if-none-match'] === tag) { res.writeHead(304, { ETag: tag, 'Cache-Control': 'no-cache' }); res.end(); return; }
+    res.writeHead(200, { ETag: tag, 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
+    if (req.method === 'HEAD') { res.end(); return; }
+    fs.createReadStream(file).on('error', () => res.destroy()).pipe(res);
   });
 });
 
@@ -146,11 +151,12 @@ server.on('upgrade', (req, socket) => {
   socket.setNoDelay(true);
   const name = roomName(url.searchParams.get('room'));
   let room = rooms.get(name);
-  if (!room) { room = new DuelRoom(name, log); rooms.set(name, room); }
+  if (!room) { if (rooms.size >= MAX_ROOMS) { socket.destroy(); return; } room = new DuelRoom(name, log); room.onEmpty = () => { if (rooms.get(name) === room) rooms.delete(name); }; rooms.set(name, room); }
   const conn = new WsConn(socket);
   const p = room.connect(conn);
   conn.onmessage = (raw) => room.message(p, raw);
   conn.onclose = () => { room.leave(p); if (!room.size) rooms.delete(name); };
+  setTimeout(() => { if (!p.id && !conn.closed) conn.close(1008); }, 10000); // connected but never said hello
 });
 
 // ------------------------------------------------------------------ start

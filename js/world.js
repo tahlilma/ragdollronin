@@ -1,902 +1,404 @@
-'use strict';
-// ---------- palettes ----------
-// stars: 0..1 density · orb: 'moon' | 'sun' · rim: light catching the top edges of distant silhouettes
-// brick: dressed stone instead of raw rock · decor: scenery scattered along the ground · fgk: foreground strip
-const PALS = {
-  road: { skyTop: '#1c1238', skyMid: '#8a3558', skyBot: '#f7a25a', moon: '#ffe2b0', glow: '255,170,110', orb: 'sun', stars: 0.25, rim: '#ffb07a', far: '#6b3458', mid: '#45213f', near: '#2a142b', fog: '#f59a6a', rock: '#3d2a35', rockDark: '#21151d', rockLight: '#684654', grass: '#d99a4a', grassDark: '#8a5230', particle: '#ffb070', pkind: 'ember', fg: '#150a16', lamp: '#ffb070', flower: '#ffd9a0', decor: ['deadTree', 'fence', 'tuft', 'grave', 'rock', 'tuft'], fgk: 'grass' },
-  ruins: { skyTop: '#04181f', skyMid: '#12525a', skyBot: '#4fc2b6', moon: '#effff8', glow: '190,255,235', orb: 'moon', stars: 0.8, rim: '#a8f0de', far: '#2b8f8e', mid: '#1b6a70', near: '#0f4a52', fog: '#6ad8c8', rock: '#2b4d5a', rockDark: '#172f3a', rockLight: '#4b7a86', grass: '#cfd64b', grassDark: '#86a12c', particle: '#d8ffb0', pkind: 'firefly', fg: '#041a20', lamp: '#ffe9a8', flower: '#f4f7ff', decor: ['pillar', 'tuft', 'rock', 'tuft', 'pillar', 'fern'], fgk: 'grass' },
-  foothills: { skyTop: '#120d0d', skyMid: '#4a2420', skyBot: '#b8603e', moon: '#ffc890', glow: '255,150,90', orb: 'moon', stars: 0.15, rim: '#ff8a50', far: '#6b3a30', mid: '#42231f', near: '#2a1614', fog: '#d9703f', rock: '#3a3030', rockDark: '#1e1818', rockLight: '#5e4e4c', grass: '#8f8478', grassDark: '#57504a', particle: '#cfc4b8', pkind: 'ash', fg: '#0f0808', lamp: '#ff9a5a', decor: ['deadTree', 'crag', 'rock', 'tuft', 'crag', 'rock'], fgk: 'rocks' },
-  ember: { skyTop: '#1a0709', skyMid: '#7a2a22', skyBot: '#e2683f', moon: '#ffd9a0', glow: '255,170,110', orb: 'moon', stars: 0.2, rim: '#ffa060', far: '#8a3328', mid: '#561d1d', near: '#3a1214', fog: '#ff8a5a', rock: '#3c2a2c', rockDark: '#211618', rockLight: '#634346', grass: '#e9a43c', grassDark: '#9c5a22', particle: '#ffb35c', pkind: 'ember', fg: '#140506', lamp: '#ffb070', flower: '#ffe08a', decor: ['deadTree', 'rock', 'tuft', 'torii', 'tuft', 'rock'], fgk: 'grass' },
-  steps: { skyTop: '#27376e', skyMid: '#c9789c', skyBot: '#ffdcae', moon: '#fff4dc', glow: '255,210,180', orb: 'sun', stars: 0.3, rim: '#ffd0c0', far: '#9a86b8', mid: '#665a8e', near: '#3f3a66', fog: '#ffd2c2', rock: '#474a6c', rockDark: '#2a2c46', rockLight: '#6f7399', grass: '#fdf6f2', grassDark: '#c9b8d0', particle: '#ffffff', pkind: 'snow', fg: '#141428', lamp: '#ffe0c0', decor: ['pine', 'stoneLantern', 'rock', 'tuft', 'pine', 'torii'], fgk: 'pine' },
-  peaks: { skyTop: '#0f2444', skyMid: '#4f7fae', skyBot: '#b4dde6', moon: '#ffffff', glow: '220,240,255', orb: 'moon', stars: 0.5, rim: '#e8f6ff', far: '#7c9fc0', mid: '#4d6c92', near: '#2f4766', fog: '#d2ecf5', rock: '#3a4a66', rockDark: '#222d42', rockLight: '#5f7393', grass: '#eef4ff', grassDark: '#a9bfd9', particle: '#ffffff', pkind: 'snow', fg: '#0b1424', lamp: '#e9f4ff', decor: ['pine', 'rock', 'tuft', 'pine', 'rock', 'crag'], fgk: 'pine' },
-  woods: { skyTop: '#020d0b', skyMid: '#0c3528', skyBot: '#2a7a52', moon: '#f2ffe0', glow: '200,255,190', orb: 'moon', stars: 0.6, rim: '#8fe0a0', far: '#1f6a4a', mid: '#124a36', near: '#0a3024', fog: '#58c890', rock: '#28423a', rockDark: '#152822', rockLight: '#456a5c', grass: '#7fd35a', grassDark: '#3f8a3a', particle: '#f0ffa0', pkind: 'firefly', fg: '#020f0b', lamp: '#ffc46a', flower: '#fff2b0', decor: ['bamboo', 'bamboo', 'tuft', 'stoneLantern', 'fern', 'bamboo'], fgk: 'bamboo' },
-  shrine: { skyTop: '#0d0720', skyMid: '#472a7a', skyBot: '#8a50b8', moon: '#fff0ff', glow: '255,200,255', orb: 'moon', stars: 0.9, rim: '#f0b0ff', far: '#5a3488', mid: '#36205e', near: '#22143f', fog: '#c08ae0', rock: '#2d2444', rockDark: '#18122b', rockLight: '#4a3c6e', grass: '#f08cc4', grassDark: '#a2457e', particle: '#ffc2e2', pkind: 'petal', fg: '#0a0616', lamp: '#8fe3ff', flower: '#ffffff', decor: ['sakura', 'stoneLantern', 'tuft', 'torii', 'sakura', 'tuft'], fgk: 'grass' },
-  wall: { skyTop: '#06080f', skyMid: '#1c2536', skyBot: '#46546a', moon: '#dfe8f5', glow: '170,190,220', orb: 'moon', stars: 0, rim: '#9fb0c8', far: '#34405a', mid: '#222b40', near: '#161c2c', fog: '#7a8aa6', rock: '#343a4a', rockDark: '#1b1f2a', rockLight: '#555d72', grass: '#6f7f8a', grassDark: '#434e58', particle: '#c8d8f0', pkind: 'rain', fg: '#05070c', lamp: '#ffb26a', brick: true, storm: true, decor: ['banner', 'fence', 'rock', 'banner', 'stoneLantern', 'tuft'], fgk: 'rocks' },
-  castle: { skyTop: '#140304', skyMid: '#5a1012', skyBot: '#a02420', moon: '#ff5a4e', glow: '255,90,70', orb: 'moon', stars: 0.25, rim: '#ff7a5a', far: '#5a1414', mid: '#360b0c', near: '#220607', fog: '#c2402e', rock: '#2c2325', rockDark: '#150f10', rockLight: '#4a3c3e', grass: '#cfa86a', grassDark: '#7d5a30', particle: '#ff9878', pkind: 'ash', fg: '#0a0202', lamp: '#ff8a5a', brick: true, decor: ['banner', 'stoneLantern', 'rock', 'banner', 'tuft', 'fence'], fgk: 'rocks' },
-};
+// A chapter's world: a path is laid down by the level script, terrain grows around it, scenery is scattered,
+// and collision runs against the height field plus a few simple solids.
+import * as THREE from 'three';
+import { TAU, GRAV, clamp, lerp, smooth, fbm, vnoise, hash2, mulberry32, damp, yawOf } from './util.js';
+import { Gfx, U, uber, terrainMaterial, foliageMaterial, grassMaterial, lavaMaterial, Tex, fogUniforms, skyUniforms, FOG_GLSL } from './gfx.js';
+import { GB } from './geo.js';
+import { Build, treeGeo, rockGeo, bannerCloth, grassGeo } from './props.js';
+import { KIT, FOOT, TOP, yAt, onWall, buildRoom, buildCaves } from './rooms.js';
+import { makeRig } from './rigs.js';
 
-// hex colour maths (shade() returns rgb() strings, which can't be mixed again)
-function mixHex(a, b, t) {
-  const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16);
-  const ch = (s) => Math.round(lerp((x >> s) & 255, (y >> s) & 255, t));
-  return '#' + ((1 << 24) | (ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).slice(1);
+const V3 = THREE.Vector3;
+const STEP_H = 0.5;
+
+// ---------- level script: walk a cursor forward, dropping path, foes and scenery ----------
+export class Builder {
+  constructor(theme) { this.t = theme; this.s = []; this.x = 0; this.z = 0; this.h = 0; this.y = 0; this.w = 4.5; this.L = 1; this.R = 1; this.seg = 0; this.foes = []; this.items = []; this.circles = []; this.ambushes = []; this.arena = null; this.goal = null; this.signs = []; this.shrines = []; this.spawnPts = []; this.hazards = []; this.rooms = []; this.rigs = []; this.zones = []; this.cv = 0; this.frame = null; this.inside = null; this.br = 0; this.push(0); }
+  push(gap, kind) { const p = { x: this.x, z: this.z, y: this.y, w: this.w, L: this.L, R: this.R, gap, h: this.h, kind }; if (this.cv) p.cv = this.cv; if (this.br) p.br = this.br; if (this.cutNext) { p.cut = true; this.cutNext = false; } this.s.push(p); return p; }
+  // len metres of path; turn in degrees over that length; rise in metres; sides: 1 hill .. -1 drop
+  go(len, o = {}) {
+    this.frame = this.inside = null; this.seg = this.s.length - 1; const w0 = this.w, L0 = this.L, R0 = this.R, h0 = this.h, y0 = this.y;
+    for (let i = 1; i <= len; i++) {
+      const k = i / len, e = Math.min(1, i / 5); this.h = h0 - ((o.turn || 0) * Math.PI / 180) * k; this.y = y0 + (o.rise || 0) * k; this.w = lerp(w0, o.w || w0, e); this.L = lerp(L0, o.L === undefined ? L0 : o.L, e); this.R = lerp(R0, o.R === undefined ? R0 : o.R, e);
+      this.x -= Math.sin(this.h); this.z -= Math.cos(this.h); this.push(0, o.steps ? 'steps' : o.kind);
+    }
+    return this;
+  }
+  gap(len, plats = []) { // a chasm. plats: [along, lateral, radius, dy]
+    this.frame = this.inside = null; this.seg = this.s.length - 1; for (let i = 1; i <= len; i++) { this.x -= Math.sin(this.h); this.z -= Math.cos(this.h); this.push(i < len ? 1 : 0); }
+    for (const [a, l, r, dy = 0] of plats) this.items.push({ k: 'pillar', ...this.at(a, l), y: this.y + dy, r });
+    return this;
+  }
+  bridge(len, w = 2.6) { const a = this.at.bind(this), y = this.y; this.gap(len); const m = a(len / 2, 0); this.items.push({ k: 'plank', x: m.x, z: m.z, y, l: len + 1.2, w, h: this.h }); return this; }
+  ledge(h) { this.y += h; this.x -= Math.sin(this.h); this.z -= Math.cos(this.h); this.push(0, 'ledge'); return this; } // a step you have to jump
+  at(a, l = 0) { const F = this.frame; if (F) { const d = a - F.hz; return { x: F.x - Math.sin(F.h) * d + Math.cos(F.h) * l, z: F.z - Math.cos(F.h) * d - Math.sin(F.h) * l, y: yAt(F, a), h: F.h }; } const i = clamp(Math.round(this.seg + a), 0, this.s.length - 1), p = this.s[i], over = this.seg + a - i; return { x: p.x - Math.sin(p.h) * over + Math.cos(p.h) * l, z: p.z - Math.cos(p.h) * over - Math.sin(p.h) * l, y: p.y, h: p.h }; }
+  foe(type, a, l = 0, opts = {}) { const p = this.at(a, l); this.foes.push({ type, x: p.x, z: p.z, yaw: p.h + Math.PI, opts }); return this; }
+  item(k, a, l = 0, o = {}) { const p = this.at(a, l); this.items.push({ k, x: p.x, z: p.z, h: p.h, y: null, ...o }); return this; }
+  lantern(a, l = 3) { return this.item(this.t.lantern || 'stoneLantern', a, l); }
+  lanterns(a, l = 3.4) { return this.lantern(a, l).lantern(a, -l); }
+  sign(a, text, l = -2.6) { const p = this.at(a, l); this.items.push({ k: 'sign', x: p.x, z: p.z, h: p.h + Math.PI + (l > 0 ? -0.45 : 0.45), y: null }); this.signs.push({ x: p.x, z: p.z, text }); return this; }
+  shrine(a, l = 2.8) { const p = this.at(a, l); this.items.push({ k: 'shrine', x: p.x, z: p.z, h: p.h + (l > 0 ? 2.0 : -2.0), y: null }); this.shrines.push({ x: p.x, z: p.z, used: false }); return this; }
+  spikes(a, l, w = 2.6, d = 2) { const p = this.at(a, l); this.items.push({ k: 'spikes', x: p.x, z: p.z, h: p.h, y: null, w, d }); this.hazards.push({ x: p.x, z: p.z, h: p.h, w: w / 2, d: d / 2 }); return this; }
+  circle(r, o = {}) { // a round clearing centred ahead of the cursor
+    this.frame = this.inside = null; this.seg = this.s.length - 1; const L = this.L, R = this.R, w = this.w; const s = o.side === undefined ? 1 : o.side;
+    for (let i = 1; i <= r; i++) { this.x -= Math.sin(this.h); this.z -= Math.cos(this.h); this.L = lerp(this.L, s, 0.3); this.R = lerp(this.R, s, 0.3); this.push(0); }
+    const c = { x: this.x, z: this.z, y: this.y, r, side: s, h: this.h, i: this.s.length - 1, cave: o.cave, rim: o.rim, hole: o.hole }; this.circles.push(c);
+    for (let i = 1; i <= r; i++) { this.x -= Math.sin(this.h); this.z -= Math.cos(this.h); this.push(0); }
+    this.L = L; this.R = R; this.w = w; return c;
+  }
+  ambush(r, waves, o) { const c = this.circle(r, o); this.ambushes.push({ ...c, waves, state: 0, wave: -1, wait: 0, foes: [] }); return this; }
+  boss(type, r = 17, o = {}) { this.go(5, { w: 4 }); const c = this.circle(r, o); this.arena = { ...c, boss: type, started: false, o }; return this; }
+  gate(a) { const p = this.at(a, 0); this.goal = { x: p.x, z: p.z }; this.items.push({ k: 'gate', x: p.x, z: p.z, h: p.h, y: null }); return this; }
+  // n things in a ring around the latest clearing, facing its centre
+  ring(k, n, rad, o = {}, f) { const c = this.circles[this.circles.length - 1]; for (let i = 0; i < n; i++) { const a = (i / n) * TAU + (o.a || 0) + c.h, x = c.x + Math.sin(a) * rad, z = c.z + Math.cos(a) * rad; if (rad > c.r - 4 && k !== 'spikes' && (c.path || (c.path = [c.h, c.h + Math.PI])).some((q) => Math.abs(Math.sin((a - q) / 2)) < 3.4 / rad / 2)) continue; this.items.push({ k, x, z, h: yawOf(c.x - x, c.z - z), y: null, ...o, ...(f ? f(i) : null) }); } return this; }
+  spikeRing(n, rad) { const c = this.circles[this.circles.length - 1]; for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * TAU + c.h, x = c.x + Math.sin(a) * rad, z = c.z + Math.cos(a) * rad, h = yawOf(c.x - x, c.z - z), w = 5.4, d = 1.5; if (Math.abs(Math.sin((a - c.h) / 2)) < 0.16) continue; this.items.push({ k: 'spikes', x, z, h, y: null, w, d }); this.hazards.push({ x, z, h, w: w / 2, d: d / 2 }); } return this; }
+  spawnRing(n, rad) { const c = this.circles[0]; for (let i = 0; i < n; i++) { const a = ((i * 5) % n / n) * TAU; this.spawnPts.push({ x: c.x + Math.sin(a) * rad, z: c.z + Math.cos(a) * rad }); } return this; }
+  toriiRow(a, n, step) { for (let i = 0; i < n; i++) this.item('torii', a + i * step, 0, { s: 1.15 }); return this; }
+  rig(k, a = 0, l = 0, o = {}) { const p = this.at(a, l); this.rigs.push({ k, x: p.x, z: p.z, y: p.y, h: p.h, ...o }); return this; }
+  zone(k, a, l, w, d) { const p = this.at(a, l); this.zones.push({ k, x: p.x, z: p.z, y: p.y, hx: w / 2, hz: d / 2, c: Math.cos(p.h), s: Math.sin(p.h) }); return this; }
+  cave(h) { this.cv = h; return this; } // from here on there is rock overhead, h metres up; 0 to come out again
+  // a side path: whatever f lays down starts here, and then the main road carries on from the same place
+  branch(f) { const k = ['x', 'z', 'h', 'y', 'w', 'L', 'R', 'cv'], m = k.map((q) => this[q]), b0 = this.br; this.br = (this.brN = (this.brN || 0) + 1); this.cutNext = true; this.push(0); f(this); this.br = b0; k.forEach((q, i) => { this[q] = m[i]; }); this.frame = this.inside = null; this.cutNext = true; this.push(0); return this; }
+  /* A room W wide and L deep, entered here through its near wall. exit: 'F' far wall, 'L' or 'R' a side wall, or 'none'.
+   * door / out: what fills the two doorways ('open', 'shoji', 'barred', 'slide'); win: walls with windows, e.g. 'LR'. */
+  room(W, L, o = {}) {
+    const h = this.h, e = o.enterAt || 0, sn = Math.sin(h), cs = Math.cos(h), exit = o.exit || 'F', K = KIT[o.kit || 'keep'], s = o.side === undefined ? 1 : o.side, rise = o.rise || 0;
+    const R = { ...o, kit: o.kit || 'keep', x: this.x - sn * (L / 2) - cs * e, z: this.z - cs * (L / 2) + sn * e, h, hx: W / 2, hz: L / 2, y: this.y, H: o.H || 3.3, rise, s0: o.s0 === undefined ? 1.4 : o.s0, s1: o.s1 === undefined ? L - 1.4 : o.s1, side: s, yard: o.yard || 0, open: [], holes: (o.holes || []).map(([a, l, r]) => ({ a, l, r })), pits: (o.pits || []).map(([a, l, d, w, k, depth]) => ({ a, l, d, w, k, depth })), pillars: o.pillars || [], id: this.rooms.length, amb: o.amb === undefined ? K.amb : o.amb, kitCeil: o.ceil };
+    const dw = o.dw || 1.9, dh = o.dh || 2.3; if (!o.noEntry) R.open.push({ side: 'B', at: e, w: dw, h: dh, base: 0, kind: o.door || 'open', o: o.doorO }); const ea = o.exitAt === undefined ? (exit === 'F' ? e : L - 2) : o.exitAt, eb = exit === 'F' ? rise : exit === 'none' ? 0 : yAt(R, ea) - R.y; if (exit !== 'none') R.open.push({ side: exit, at: ea, w: o.xw || dw, h: dh, base: eb, kind: o.out || 'open', o: o.outO, exit: true });
+    const every = o.every || 3.3, wk = o.winK || 'paper', wh = o.winH || 1.15, wy = o.winY === undefined ? 0.95 : o.winY, ww = o.winW || 1.5; for (const q of o.win || '') { const len = q === 'F' || q === 'B' ? W : L, n = Math.max(1, Math.floor((len - 1.6) / every)); for (let i = 0; i < n; i++) { const m = ((i + 0.5) / n) * len, at = q === 'F' || q === 'B' ? m - W / 2 : m; if (R.open.some((d) => d.side === q && !d.win && Math.abs(d.at - at) < (d.w + ww) / 2 + 0.35)) continue; R.open.push({ side: q, at, w: ww, h: wh, base: wy + (yAt(R, q === 'B' ? 0 : q === 'F' ? L : at) - R.y), win: wk }); } }
+    for (const q of o.open || []) R.open.push({ base: 0, h: dh, kind: 'open', ...q }); this.rooms.push(R); this.frame = this.inside = R; this.w = Math.min(this.w, 5.5); const w0 = this.w, L0 = this.L, R0 = this.R; this.w = 0.8; this.L = this.R = s; const way = [[0, e], ...(o.way || (exit === 'F' ? (Math.abs(ea - e) < 0.3 ? [] : [[L / 2, e], [L / 2, ea]]) : exit === 'none' ? [[L - 2, e]] : [[ea, e]])), ...(exit === 'F' ? [[L, ea]] : exit === 'L' ? [[ea, -W / 2]] : exit === 'R' ? [[ea, W / 2]] : [])];
+    for (let i = 0; i + 1 < way.length; i++) { const [a0, l0] = way[i], [a1, l1] = way[i + 1], n = Math.max(1, Math.round(Math.hypot(a1 - a0, l1 - l0))); this.h = h - Math.atan2(l1 - l0, a1 - a0); for (let k = 1; k <= n; k++) { const p = this.at(lerp(a0, a1, k / n), lerp(l0, l1, k / n)); this.x = p.x; this.z = p.z; this.y = p.y; this.push(0).rm = R.id; } }
+    this.h = exit === 'L' ? h + Math.PI / 2 : exit === 'R' ? h - Math.PI / 2 : h; this.w = w0; this.L = L0; this.R = R0; if (exit !== 'F' && exit !== 'none') this.y = R.y + eb;
+    for (const q of R.open) if (!q.win && q.kind !== 'open') this.rigs.push({ k: q.kind === 'shoji' || q.kind === 'fusuma' ? 'screen' : 'door', room: R, side: q.side, at: q.at, w: q.w, dh: q.h, base: q.base, kind: q.kind, ...q.o }); return this;
+  }
+  screen(a, l, w = 1.9, o = {}) { return this.rig('screen', a, l, { w, dh: 2.1, motif: this.frame ? this.frame.motif : undefined, ...o }); } // a free-standing paper wall; o.ry turns it
+  // the doors slam, and stay shut until everyone who comes in after you is dead
+  trap(waves, o = {}) { const F = this.inside; this.ambushes.push({ x: F.x, z: F.z, y: F.y, r: Math.min(F.hx, F.hz), room: F, waves, state: 0, wave: -1, wait: 0, foes: [], ...o }); this.bar(F); return this; }
+  // a boss who receives guests at home
+  bossRoom(type, r, W, L, o = {}) { this.room(W, L, { exit: 'none', ...o }); const F = this.inside, c = { x: F.x, z: F.z, y: this.y, r, side: 1, h: F.h, i: this.s.length - 1, room: F, path: [F.h + Math.PI] }; this.circles.push(c); this.arena = { ...c, boss: type, started: false, o }; this.bar(F); return this; }
+  bar(F) { for (const q of F.open) if (!q.win) this.rigs.push({ k: 'door', kind: 'bars', room: F, side: q.side, at: q.at, w: q.w, dh: q.h, base: q.base }); }
+  mark() { const p = this.s[this.s.length - 1]; return { x: p.x, z: p.z, y: p.y, h: this.h }; } // a place to come back to
+  walls(a, n, l) { for (let i = 0; i < n; i++) this.item('wall', a + i * 6, l, { ry: Math.PI / 2, l: 6 }); return this; }
 }
 
-const CHUNK = 16;
-// tile codes: 0 empty, 1 solid, 2 one-way, 3..6 spikes (up, down, right, left)
-
-class Level {
-  constructor(cols, rows, pal) {
-    this.cols = cols; this.rows = rows; this.pal = pal;
-    this.tiles = new Uint8Array(cols * rows);
-    this.width = cols * T; this.height = rows * T;
-    this.chunks = new Map();
-    this.spawns = []; this.signs = []; this.shrines = []; this.lanterns = []; this.spawnPts = [];
-    this.decor = []; this.ambushes = []; this.goal = null;
-    this.arena = null; this.start = { x: 100, y: 100 };
+// ---------- instancing: one draw call per kind of thing per stretch of road ----------
+const CELL = 38;
+class Scatter {
+  constructor() { this.m = new Map(); }
+  add(key, geo, mat, x, y, z, ry = 0, s = 1, o = {}) {
+    const id = `${key}|${Math.floor(x / CELL)},${Math.floor(z / CELL)}`; let e = this.m.get(id);
+    if (!e) this.m.set(id, e = { geo, mat, l: [], shadow: o.shadow !== false, c: [] });
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx || 0, ry, o.rz || 0, 'YXZ'));
+    e.l.push(new THREE.Matrix4().compose(new V3(x, y, z), q, new V3(s * (o.sx || 1), s * (o.sy || 1), s * (o.sz || 1)))); e.c.push(o.col || null);
   }
-  get(tx, ty) {
-    if (tx < 0 || tx >= this.cols) return 1;
-    if (ty >= this.rows) return 0;
-    if (ty < 0) ty = 0; // columns extend upward forever
-    return this.tiles[ty * this.cols + tx];
-  }
-  set(tx, ty, v) {
-    if (tx < 0 || tx >= this.cols || ty < 0 || ty >= this.rows) return;
-    this.tiles[ty * this.cols + tx] = v;
-    const ci = Math.floor(tx / CHUNK);
-    this.chunks.delete(ci); this.chunks.delete(ci - 1); this.chunks.delete(ci + 1);
-  }
-  solid(tx, ty) { return this.get(tx, ty) === 1; }
-  solidAt(x, y) { return this.get(Math.floor(x / T), Math.floor(y / T)) === 1; }
-  tileAt(x, y) { return this.get(Math.floor(x / T), Math.floor(y / T)); }
-  groundBelow(x, y, maxRows = 6) {
-    const tx = Math.floor(x / T), ty0 = Math.floor(y / T);
-    for (let ty = ty0; ty < ty0 + maxRows && ty < this.rows; ty++) {
-      const t = this.get(tx, ty);
-      if (t === 1 || t === 2) return ty * T;
+  build(group) {
+    for (const e of this.m.values()) {
+      const m = new THREE.InstancedMesh(e.geo, e.mat, e.l.length); e.l.forEach((q, i) => { m.setMatrixAt(i, q); if (e.c[i]) m.setColorAt(i, e.c[i]); else if (e.c.some(Boolean)) m.setColorAt(i, new THREE.Color(1, 1, 1)); });
+      m.castShadow = e.shadow; m.receiveShadow = true; m.computeBoundingSphere(); m.matrixAutoUpdate = false; group.add(m);
     }
+  }
+}
+
+export class World {
+  constructor(def, theme) {
+    this.def = def; this.t = theme; this.group = new THREE.Group(); this.lampPts = []; this.fires = []; this.solids = []; this.hash = new Map(); this.time = 0; this.own = []; this.lavaAt = []; this.gust = null;
+    const b = this.b = new Builder(theme), t0 = theme; def.build(b);
+    Object.assign(this, { foes: b.foes, signs: b.signs, shrines: b.shrines, ambushes: b.ambushes, arena: b.arena, goal: b.goal, spawnPts: b.spawnPts, hazards: b.hazards, path: b.s.filter((p) => !p.br), all: b.s, circles: b.circles, rooms: b.rooms, zones: b.zones });
+    const s0 = b.s[0], s2 = b.s[Math.min(3, b.s.length - 1)]; this.start = { x: s2.x, z: s2.z, yaw: s0.h };
+    this.heightfield(); this.skyMap(); this.terrain(); for (const r of this.rooms) buildRoom(this, r); buildCaves(this); this.items(); this.rigs = b.rigs.map((o) => makeRig(this, o)).filter(Boolean); this.scenery(); this.grass(); this.weather();
+    if (theme.water !== undefined) this.water(); if (theme.lava !== undefined) this.lava();
+    if (this.arena || this.ambushes.length) this.barrierMesh(); this.maze = this.rooms.length > 0 || this.all.some((p) => p.cv); this.burny = t0.lava !== undefined || this.lavaAt.length > 0;
+  }
+  // ---------- terrain ----------
+  heightfield() {
+    const P = this.all, m = 58; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const p of P) { x0 = Math.min(x0, p.x - p.w); x1 = Math.max(x1, p.x + p.w); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); } for (const c of this.circles) { x0 = Math.min(x0, c.x - c.r); x1 = Math.max(x1, c.x + c.r); z0 = Math.min(z0, c.z - c.r); z1 = Math.max(z1, c.z + c.r); } for (const c of this.rooms) { const r = Math.hypot(c.hx, c.hz); x0 = Math.min(x0, c.x - r); x1 = Math.max(x1, c.x + r); z0 = Math.min(z0, c.z - r); z1 = Math.max(z1, c.z + r); }
+    this.ox = Math.floor(x0 - m); this.oz = Math.floor(z0 - m); const nx = this.nx = Math.ceil(x1 + m) - this.ox + 1, nz = this.nz = Math.ceil(z1 + m) - this.oz + 1;
+    const H = this.H = new Float32Array(nx * nz), B = this.B = new Float32Array(nx * nz), D = this.D = new Float32Array(nx * nz), C = this.C = new Float32Array(nx * nz).fill(1e6), I = this.I = new Int16Array(nx * nz), rooms = this.rooms.map((r) => ({ r, c: Math.cos(r.h), s: Math.sin(r.h), low: r.pits.length ? -14 : 0 })), t = this.t, rough = t.rough === undefined ? 1 : t.rough;
+    const buckets = new Map(), BK = 16; P.forEach((p, i) => { const k = Math.floor(p.x / BK) + ',' + Math.floor(p.z / BK); if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(i); });
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const x = this.ox + i, z = this.oz + j, bx = Math.floor(x / BK), bz = Math.floor(z / BK); let best = 1e9, bi = 0;
+      for (let ring = 0; ring < 8; ring++) { for (let a = -ring; a <= ring; a++) for (let c = -ring; c <= ring; c++) { if (Math.max(Math.abs(a), Math.abs(c)) !== ring) continue; const l = buckets.get((bx + a) + ',' + (bz + c)); if (l) for (const k of l) { const d = (P[k].x - x) ** 2 + (P[k].z - z) ** 2; if (d < best) { best = d; bi = k; } } } if (best < (ring * BK) ** 2) break; }
+      // refine against the neighbouring segments
+      let bd = 1e9, S = P[bi], lat = 0;
+      for (const k of [bi - 1, bi]) { if (k < 0 || k + 1 >= P.length || P[k + 1].cut) continue; const a = P[k], c = P[k + 1], dx = c.x - a.x, dz = c.z - a.z, l2 = dx * dx + dz * dz || 1, u = clamp(((x - a.x) * dx + (z - a.z) * dz) / l2, 0, 1), qx = a.x + dx * u, qz = a.z + dz * u, d = Math.hypot(x - qx, z - qz); if (d < bd) { bd = d; lat = dx * (z - qz) - dz * (x - qx); S = { y: lerp(a.y, c.y, u), w: lerp(a.w, c.w, u), L: lerp(a.L, c.L, u), R: lerp(a.R, c.R, u), gap: u < 0.5 ? a.gap : c.gap, cv: a.cv && c.cv ? lerp(a.cv, c.cv, u) : 0, rm: c.rm }; } } if (bd > 1e8) { S = P[bi]; bd = Math.sqrt(best); }
+      let y = S.y, d = bd - S.w, side = lat > 0 ? S.R : S.L, sd = side, cave = S.cv && d < 3.2 ? y + S.cv * (1 - 0.62 * (bd / (S.w + 5.2)) ** 2) : 0, dome = S.cv || 0; const q0 = j * nx + i;
+      for (const c of this.circles) { const q = Math.hypot(x - c.x, z - c.z) - c.r; if (q < d) { d = q; y = c.y; side = c.side; if (c.cave) { dome = c.cave; if (q < 3.5) cave = c.y + lerp(c.cave, c.rim || 4, ((q + c.r) / (c.r + 5.5)) ** 2); } } }
+      let inn = null; for (const o of rooms) { const dx = x - o.r.x, dz = z - o.r.z, lx = Math.abs(dx * o.c - dz * o.s) - o.r.hx, lz0 = dx * o.s + dz * o.c, lz = Math.abs(lz0) - o.r.hz, q = Math.max(lx, lz) - 0.7 - o.r.yard, a = o.r.hz - lz0; if (q < d) { d = q; y = yAt(o.r, clamp(a, 0, o.r.hz * 2)); side = sd = o.r.side; dome = 0; cave = 0; } if (lx < 0 && lz < 0) { inn = o; I[q0] = o.r.id + 1; if (!o.r.holes.some((h) => Math.hypot(h.a - a, h.l - (dx * o.c - dz * o.s)) < h.r)) C[q0] = o.r.y + (o.r.rise || 0) + o.r.H + (KIT[o.r.kit].ceil === 'gable' && !o.r.kitCeil ? Math.min(4, o.r.hx * 0.5) : 0); } } if (!inn && cave) { C[q0] = cave; I[q0] = -1; }
+      const n1 = fbm(x * 0.06 + 40, z * 0.06, 4), n2 = vnoise(x * 0.33, z * 0.33), base = inn ? y + inn.low : y + ((n2 - 0.5) * 0.16 + (n1 - 0.5) * 0.25) * (this.rooms.length && d < 0.4 && rooms.some((o) => Math.hypot(x - o.r.x, z - o.r.z) < Math.hypot(o.r.hx, o.r.hz) + 2.5) ? 0.15 : 1);
+      const o = d + (n2 - 0.5) * 1.3 + (n1 - 0.5) * 2.2 * rough; let h = base;
+      if (d > 0) {
+        const k = smooth(0, 1.6, d), e = Math.max(0, lerp(d, o, k)), up = (t.hill || 5) * (0.75 + n1 * 0.9), rise = up * smooth(0.2, 4.6, e) + Math.max(0, e - 4) * 0.32 * (0.6 + n1 * 0.9) + Math.max(0, fbm(x * 0.035 + 9, z * 0.035, 3) - 0.42) * smooth(8, 40, e) * 38;
+        const drop = -(t.drop || 34) * Math.pow(smooth(0.1, 13, e), 0.72) + (n1 - 0.5) * 7 * smooth(3, 14, e), s = clamp((side === sd ? sd : side) * 0.5 + 0.5, 0, 1); h = base + lerp(drop, dome ? Math.max(rise, (dome + 2.5) * smooth(0.2, 4.2, e)) : rise, s * s * (3 - 2 * s));
+      }
+      if (S.gap && !this.circles.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + 1)) h = Math.min(h, y - 32 + n1 * 5);
+      const q = q0; H[q] = h; B[q] = y; D[q] = d;
+    }
+  }
+  // how much sky each spot can see. Under a roof that is a little everywhere and a lot by the doors, windows and holes
+  skyMap() {
+    const { nx, nz, C, I } = this, n = nx * nz; if (!I.some((v) => v)) { Gfx.openSky(); return; } const V = new Float32Array(n).fill(1), top = new Float32Array(n).fill(1e3), P = this.all, mouth = new Float32Array(P.length).fill(1e3); let far = 1e3; const ends = (i) => { const p = P[i]; return p && !p.cv && p.rm === undefined; };
+    for (let i = 0; i < P.length; i++) { far = ends(i) ? 0 : far + (P[i].cut ? 1e3 : 1); mouth[i] = far; } far = 1e3; for (let i = P.length - 1; i >= 0; i--) { far = ends(i) ? 0 : far + 1; mouth[i] = Math.min(mouth[i], far); if (P[i].cut) far = 1e3; }
+    for (const r of this.rooms) for (const o of r.open) { const p = onWall(r, o.side, o.at, -1.2), q = Math.round(p.z - this.oz) * nx + Math.round(p.x - this.ox); o.out = !(I[q] > 0 || I[q] === -1); o.p = onWall(r, o.side, o.at); }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const q = j * nx + i; if (!I[q]) continue; const x = this.ox + i, z = this.oz + j; top[q] = C[q] > 1e5 ? 1e3 : C[q]; let v;
+      if (I[q] > 0) { const r = this.rooms[I[q] - 1], c = Math.cos(r.h), s = Math.sin(r.h), dx = x - r.x, dz = z - r.z, l = dx * c - dz * s, a = r.hz - dx * s - dz * c; v = r.amb * 0.62; for (const o of r.open) if (o.out || o.win) v += (o.win ? 0.24 : 0.8) * Math.exp(-Math.hypot(o.p.x - x, o.p.z - z) / (o.win ? 2 : 3.2)); for (const o of r.holes) v += 0.75 * Math.exp(-Math.max(0, Math.hypot(o.a - a, o.l - l) - o.r * 0.6) / 3); if (C[q] > 1e5) top[q] = r.y + r.H + (r.rise || 0) + 1; }
+      else { let b = 1e9, k = 0; for (let m = 0; m < P.length; m++) { const d = (P[m].x - x) ** 2 + (P[m].z - z) ** 2; if (d < b) { b = d; k = m; } } v = (this.t.caveAmb || 0.2) + 0.85 * Math.exp(-mouth[k] / 4); for (const c of this.circles) if (c.hole) { const d = Math.hypot(c.x - x, c.z - z); v += 0.8 * Math.exp(-Math.max(0, d - (c.r + 5.5) * c.hole / 9 * 0.7) / 4); } }
+      V[q] = Math.min(1, v); }
+    // the roof's height is needed a step or two outside its edge as well, where the light blends
+    const t2 = top.slice(); for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) { const q = j * nx + i; if (I[q]) continue; let m = 1e3; for (const d of [-1, 1, -nx, nx, -nx - 1, -nx + 1, nx - 1, nx + 1]) if (I[q + d]) m = Math.min(m, top[q + d]); t2[q] = m; }
+    const f = THREE.DataUtils.toHalfFloat, D = new Uint16Array(n * 2); for (let q = 0; q < n; q++) { D[q * 2] = f(V[q]); D[q * 2 + 1] = f(clamp(t2[q], -900, 1e3)); } const t = this.own1(new THREE.DataTexture(D, nx, nz, THREE.RGFormat, THREE.HalfFloatType)); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; this.vis = V; this.skyT = t; U.uSkyMap.value = t; U.uSkyP.value.set(this.ox - 0.5, this.oz - 0.5, 1 / nx, 1 / nz);
+  }
+  idx(x, z) { return clamp(Math.round(z - this.oz), 0, this.nz - 1) * this.nx + clamp(Math.round(x - this.ox), 0, this.nx - 1); }
+  ceil(x, z) { return this.C[this.idx(x, z)]; }
+  roomAt(x, z) { const i = this.I[this.idx(x, z)]; return i > 0 ? this.rooms[i - 1] : i < 0 ? CAVE : null; } // the room (or CAVE) over this spot, if any
+  zoneAt(p) { for (const o of this.zones) { const dx = p.x - o.x, dz = p.z - o.z; if (Math.abs(dx * o.c - dz * o.s) < o.hx && Math.abs(dx * o.s + dz * o.c) < o.hz && Math.abs(p.y - o.y) < 1.6) return o.k; } return ''; }
+  lavaY(p) { let y = this.t.lava === undefined ? -1e9 : this.t.lava; for (const o of this.lavaAt) { const dx = p.x - o.x, dz = p.z - o.z; if (Math.abs(dx * o.c - dz * o.s) < o.hx && Math.abs(dx * o.s + dz * o.c) < o.hz) y = Math.max(y, o.y); } return y; }
+  underfoot(p) { const r = this.roomAt(p.x, p.z); if (r && r !== CAVE) return KIT[r.kit].step; return this.t.snow && !r ? 2 : this.t.pave ? 1 : 0; } // 0 dirt, 1 stone, 2 snow, 3 boards, 4 straw
+  cell(x, z) { const fx = clamp(x - this.ox, 0, this.nx - 1.001), fz = clamp(z - this.oz, 0, this.nz - 1.001), i = fx | 0, j = fz | 0; return [j * this.nx + i, fx - i, fz - j]; }
+  sample(A, x, z) { const [q, u, v] = this.cell(x, z), n = this.nx, a = A[q], b = A[q + 1], c = A[q + n], d = A[q + n + 1]; return u + v < 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v); } // same triangles the mesh draws
+  height(x, z) { return this.sample(this.H, x, z); }
+  baseY(x, z) { return this.sample(this.B, x, z); }
+  edge(x, z) { return this.sample(this.D, x, z); }
+  normalAt(x, z, out) { const e = 0.45; return out.set(this.height(x - e, z) - this.height(x + e, z), 2 * e, this.height(x, z - e) - this.height(x, z + e)).normalize(); }
+  terrain() {
+    const { nx, nz, H, D } = this, S = 40, mat = this.own1(terrainMaterial(this.t)), N = new V3(), t = this.t;
+    for (let cz = 0; cz < nz - 1; cz += S) for (let cx = 0; cx < nx - 1; cx += S) {
+      const w = Math.min(S, nx - 1 - cx), h = Math.min(S, nz - 1 - cz), p = [], n = [], mk = [], ix = []; let near = 1e9;
+      for (let j = 0; j <= h; j++) for (let i = 0; i <= w; i++) {
+        const gi = cx + i, gj = cz + j, q = gj * nx + gi, x = this.ox + gi, z = this.oz + gj; near = Math.min(near, D[q]); p.push(x, H[q] - (this.I[q] > 0 ? 0.14 : 0), z);
+        const l = H[q - (gi > 0 ? 1 : 0)], r = H[q + (gi < nx - 1 ? 1 : 0)], u = H[q - (gj > 0 ? nx : 0)], d = H[q + (gj < nz - 1 ? nx : 0)]; N.set(l - r, 2, u - d).normalize(); n.push(N.x, N.y, N.z);
+        const pw = t.pathW || 0.62, inner = smooth(0.4, -2.2 - (1 - pw) * 2, D[q]); mk.push(inner, t.scorch ? smooth(0.55, 0.8, fbm(x * 0.09, z * 0.09 + 30, 3)) * t.scorch : 0, smooth(-0.6, 1.2, D[q]) * smooth(5, 1.5, D[q]) * 0.6);
+      }
+      if (near > 60) continue;
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const a = j * (w + 1) + i, b = a + 1, c = a + w + 1, d = c + 1; ix.push(a, c, b, b, c, d); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('aMask', new THREE.Float32BufferAttribute(mk, 3)); g.setIndex(ix); g.computeBoundingSphere();
+      const m = new THREE.Mesh(this.own1(g), mat); m.receiveShadow = true; m.castShadow = true; m.matrixAutoUpdate = false; this.group.add(m);
+    }
+  }
+  own1(x) { this.own.push(x); return x; }
+  // ---------- solids ----------
+  blocked(a, b) { const h = this.hitSeg(a, b, true); return !!h && h.t < 0.97; }
+  solid(o) { o.id = this.solids.length; const r = o.r || Math.hypot(o.hx, o.hz); this.solids.push(o); for (let i = Math.floor((o.x - r - 1) / 4); i <= Math.floor((o.x + r + 1) / 4); i++) for (let j = Math.floor((o.z - r - 1) / 4); j <= Math.floor((o.z + r + 1) / 4); j++) { const k = i * 4096 + j; if (!this.hash.has(k)) this.hash.set(k, []); this.hash.get(k).push(o); } return o; }
+  box(x, z, hx, hz, y0, y1, h = 0) { return this.solid({ x, z, hx, hz, y0, y1, c: Math.cos(h), s: Math.sin(h) }); }
+  cyl(x, z, r, y0, y1) { return this.solid({ x, z, r, y0, y1 }); }
+  near(x, z) { return this.hash.get(Math.floor(x / 4) * 4096 + Math.floor(z / 4)) || NONE; }
+  // highest thing to stand on that is not above yMax
+  groundAt(x, z, yMax = 1e9, pad = 0) {
+    let g = this.height(x, z);
+    for (const o of this.near(x, z)) { if (o.off || o.y1 > yMax || o.y1 <= g) continue; if (o.r) { if ((x - o.x) ** 2 + (z - o.z) ** 2 < (o.r + pad) ** 2) g = o.y1; } else { const dx = x - o.x, dz = z - o.z; if (Math.abs(dx * o.c - dz * o.s) < o.hx + pad && Math.abs(dx * o.s + dz * o.c) < o.hz + pad) g = o.y1; } }
+    return g;
+  }
+  // push a vertical capsule out of solid sides; returns true on contact
+  pushSides(p, r, feet, head, out) {
+    let hit = false;
+    for (const o of this.near(p.x, p.z)) {
+      if (o.off || o.y1 <= feet || o.y0 >= head) continue; const dx = p.x - o.x, dz = p.z - o.z;
+      if (o.r) { const d = Math.hypot(dx, dz), m = o.r + r; if (d < m) { const k = d > 1e-4 ? (m - d) / d : 0; p.x += dx * k; p.z += dz * k; hit = true; if (out) out.set(dx / (d || 1), 0, dz / (d || 1)); } }
+      else { const lx = dx * o.c - dz * o.s, lz = dx * o.s + dz * o.c, cx = clamp(lx, -o.hx, o.hx), cz = clamp(lz, -o.hz, o.hz); let ex = lx - cx, ez = lz - cz, d = Math.hypot(ex, ez), m = r; if (d >= r) continue;
+        if (d < 1e-4) { const px = o.hx - Math.abs(lx), pz = o.hz - Math.abs(lz); if (px < pz) { ex = Math.sign(lx) || 1; ez = 0; m = px + r; } else { ex = 0; ez = Math.sign(lz) || 1; m = pz + r; } d = 1; } else { ex /= d; ez /= d; m = r - d; }
+        p.x += (ex * o.c + ez * o.s) * m; p.z += (-ex * o.s + ez * o.c) * m; hit = true; if (out) out.set(ex * o.c + ez * o.s, 0, -ex * o.s + ez * o.c); }
+    }
+    return hit;
+  }
+  pushOut(p, r) { return this.pushSides(p, r, p.y - r * 0.5, p.y + r); }
+  /* Move an upright body: b = { pos, vel, r, h, grounded }. Small substeps, slide along walls and steep ground,
+   * stick to gentle slopes, step up kerbs. */
+  move(b, dt, o = {}) {
+    const p = b.pos, v = b.vel, n = Math.max(1, Math.ceil(Math.max(Math.hypot(v.x, v.z) * dt / 0.22, Math.abs(v.y) * dt / 0.4))), h = dt / n; b.hitWall = false;
+    for (let k = 0; k < n; k++) {
+      const was = b.grounded; p.x += v.x * h; p.z += v.z * h;
+      if (this.pushSides(p, b.r, p.y + STEP_H, p.y + b.h, _w)) { const d = v.x * _w.x + v.z * _w.z; if (d < 0) { if (d < -5) b.hitWall = true; v.x -= _w.x * d; v.z -= _w.z * d; b.wall = 0.12; b.wallN = b.wallN || new V3(); b.wallN.copy(_w); } }
+      // ground too steep to walk up pushes back like a wall
+      for (let i = 0; i < 3; i++) { const hy = this.height(p.x, p.z); if (hy <= p.y + 0.04) break; this.normalAt(p.x, p.z, _w); if (_w.y > 0.6 && hy < p.y + STEP_H + 0.35) break; const l = Math.hypot(_w.x, _w.z) || 1, nx = _w.x / l, nz = _w.z / l, push = clamp((hy - p.y) * (_w.y / l), 0.01, 0.3); p.x += nx * push; p.z += nz * push; const d = v.x * nx + v.z * nz; if (d < 0) { if (d < -5) b.hitWall = true; v.x -= nx * d; v.z -= nz * d; } b.wall = 0.12; b.wallN = b.wallN || new V3(); b.wallN.set(nx, 0, nz); }
+      if (!o.fly) v.y = Math.max(v.y - (o.grav === undefined ? GRAV : o.grav) * h, -42);
+      p.y += v.y * h; if (v.y > 0) { const c = this.ceil(p.x, p.z); if (p.y < c && p.y + b.h > c) { p.y = c - b.h; v.y = Math.min(v.y, 0.5); } } const g = this.groundAt(p.x, p.z, p.y + STEP_H + Math.max(0, -v.y * h), b.r * 0.55); this.normalAt(p.x, p.z, _w); const steep = _w.y < 0.6 && g <= this.height(p.x, p.z) + 1e-4;
+      if (p.y <= g && v.y <= 0.01) { if (steep) { const l = Math.hypot(_w.x, _w.z) || 1; p.y = g; v.x += (_w.x / l) * 26 * h; v.z += (_w.z / l) * 26 * h; v.y = Math.max(v.y, -9); b.grounded = false; } else { if (!b.grounded) b.landV = v.y; p.y = g; v.y = 0; b.grounded = true; } }
+      else if (was && v.y <= 0.01 && p.y - g < 0.34 && !steep && !o.fly) { p.y = g; v.y = 0; b.grounded = true; }
+      else b.grounded = false;
+      if (b.wall > 0) b.wall -= h;
+      if (b.bound) { const c = b.bound, dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), m = c.r - b.r - 0.15; if (d > m) { p.x = c.x + (dx / d) * m; p.z = c.z + (dz / d) * m; const q = (v.x * dx + v.z * dz) / d; if (q > 0) { if (q > 5) b.hitWall = true; v.x -= (dx / d) * q; v.z -= (dz / d) * q; } } }
+    }
+  }
+  // a free spot indoors, away from p
+  spot(R, p, far = 4) { let best = null, bs = -1; for (let i = 0; i < 26; i++) { const l = (Math.random() * 2 - 1) * (R.hx - 1.1), a = 1.2 + Math.random() * (R.hz * 2 - 2.4), d = a - R.hz, x = R.x - Math.sin(R.h) * d + Math.cos(R.h) * l, z = R.z - Math.cos(R.h) * d - Math.sin(R.h) * l, y = yAt(R, a), g = this.groundAt(x, z, y + 0.6); if (Math.abs(g - y) > 0.2 || this.near(x, z).some((o) => !o.off && o.y1 > y + 0.3 && o.y0 < y + 1.6 && (o.r ? Math.hypot(x - o.x, z - o.z) < o.r + 0.5 : Math.abs((x - o.x) * o.c - (z - o.z) * o.s) < o.hx + 0.5 && Math.abs((x - o.x) * o.s + (z - o.z) * o.c) < o.hz + 0.5))) continue; const q = Math.hypot(x - p.x, z - p.z), s = q < far ? q * 0.2 : 10 + Math.random() * 6 - q * 0.2; if (s > bs) { bs = s; best = { x, z, y }; } } return best || { x: R.x, z: R.z, y: R.y }; }
+  // is there solid ground just ahead in this direction?
+  safe(x, z, y) { return this.groundAt(x, z, y + 1) > y - 1.5; }
+  // everything a blade or a boot could reach that answers back. Returns the first one that did
+  strike(P, reach, kind, arc = 0.6) {
+    let best = null, bd = 1e9; for (const r of this.rigs) { if (!r.hit || r.dead || (r.x - P.pos.x) ** 2 + (r.z - P.pos.z) ** 2 > 49) continue; r.close(P.eye, _d); _d.sub(P.eye); const d = _d.length(); if (d > reach || d > bd) continue; const f = Math.hypot(_d.x, _d.z) || 1; if (d > 0.5 && (_d.x * P.fwd.x + _d.z * P.fwd.z) / f < arc) continue; r.close(P.eye, _e); const h = this.hitSeg(P.eye, _e, true); if (h && h.t < 0.9) continue; bd = d; best = r; } if (!best) return null; best.close(P.eye, _e); return best.hit(kind, P.fwd.clone(), _e.clone()) ? best : null;
+  }
+  // paper between two points gives way
+  slit(a, b) { const d = b.clone().sub(a), l = d.length() || 1; d.divideScalar(l); let n = 0; for (const r of this.rigs) if (r.k === 'screen' && !r.dead) { const [a0, l0] = r.local(a), [a1, l1] = r.local(b); if (a0 * a1 > 0 || Math.abs(a.y - r.y) > 3) continue; const u = a0 / (a0 - a1 || 1), x = lerp(l0, l1, u); if (Math.abs(x) < r.w / 2) { r.burst(d.clone(), a.clone().lerp(b, u)); n++; } } return n; }
+  // somewhere no sane person would walk just now
+  hot(x, z) { for (const r of this.rigs) if (r.burns && Math.abs(r.x - x) < 6 && Math.abs(r.z - z) < 6 && r.burns(x, z)) return true; return false; }
+  /* Which way to walk to get from one place to another when there are walls in between: along the road. */
+  toward(a, b) { const P = this.path; let i = 0, j = 0, da = 1e9, db = 1e9; for (let k = 0; k < P.length; k++) { const p = P[k], y = (p.y - a.y) ** 2, q = (p.x - a.x) ** 2 + (p.z - a.z) ** 2 + y * 2, r = (p.x - b.x) ** 2 + (p.z - b.z) ** 2 + (p.y - b.y) ** 2 * 2; if (q < da) { da = q; i = k; } if (r < db) { db = r; j = k; } } if (Math.abs(i - j) < 2) return b; return P[da > 3 ? i : i + Math.sign(j - i) * Math.min(3, Math.abs(j - i))]; }
+  // first solid along a segment: { t, n } or null
+  // free: look past anything that breaks
+  hitSeg(a, b, free) {
+    const d = _d.subVectors(b, a), L = d.length(), n = Math.max(1, Math.ceil(L / 0.3)); let pt = 0;
+    for (let i = 1; i <= n; i++) { const t = i / n; _w.copy(a).addScaledVector(d, t); let inside = _w.y < this.height(_w.x, _w.z), o = null; if (!inside) { const c = this.ceil(_w.x, _w.z); if (_w.y > c && _w.y < c + 0.7) inside = true; } if (!inside) for (const s of this.near(_w.x, _w.z)) { if (s.off || (free && s.rig) || _w.y > s.y1 || _w.y < s.y0) continue; const dx = _w.x - s.x, dz = _w.z - s.z; if (s.r ? dx * dx + dz * dz < s.r * s.r : Math.abs(dx * s.c - dz * s.s) < s.hx && Math.abs(dx * s.s + dz * s.c) < s.hz) { inside = true; o = s; break; } } if (inside) return { t: (pt + t) / 2, solid: o }; pt = t; }
     return null;
   }
-  boxSolid(x, y, w, h) {
-    const x0 = Math.floor((x - w / 2) / T), x1 = Math.floor((x + w / 2 - 1) / T);
-    const y0 = Math.floor((y - h / 2) / T), y1 = Math.floor((y + h / 2 - 1) / T);
-    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) if (this.solid(tx, ty)) return true;
-    return false;
+  // ---------- scenery ----------
+  mat(k, make) { this.mats = this.mats || {}; return this.mats[k] || (this.mats[k] = this.own1(make())); }
+  geo(k, make) { this.geos = this.geos || {}; return this.geos[k] || (this.geos[k] = this.own1(make())); }
+  solidGeo(k, fn, ...a) { return this.geo('b' + k + a.join(), () => { const b = new GB(); fn(b, this.t.c, ...a); return b.build(); }); }
+  innerMat() { return this.mat('inner', () => uber({ detail: 0.8, bump: 0.008, tone: 0.55, rim: 0.05, grain: 0.75 })); }
+  propMat(x, z) { return this.roomAt(x, z) ? this.innerMat() : this.mat('prop', () => uber({ detail: 0.7, bump: 0.012, tone: 0.65, rim: 0.12, snow: this.t.snow ? 0.9 : 0 })); }
+  place(sc, k, x, z, ry, s = 1, y = null) {
+    const m = this.propMat(x, z), gy = y === null ? this.groundAt(x, z, this.baseY(x, z) + 0.6) : y; sc.add(k + (m === this.mats.inner ? 'i' : ''), this.solidGeo(k, Build[k]), m, x, gy, z, ry, s); return gy;
   }
-  hazardIn(r) {
-    const x0 = Math.floor(r.x / T), x1 = Math.floor((r.x + r.w) / T);
-    const y0 = Math.floor(r.y / T), y1 = Math.floor((r.y + r.h) / T);
-    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
-      const t = this.get(tx, ty);
-      if (t >= 3 && rectsOverlap(r, { x: tx * T + 7, y: ty * T + 7, w: T - 14, h: T - 14 })) return t;
-    }
-    return 0;
-  }
-  // terrain is baked into wide strips: scenery first, then the tiles over it
-  chunk(ci) {
-    let c = this.chunks.get(ci);
-    if (c) return c;
-    c = document.createElement('canvas');
-    c.width = CHUNK * T; c.height = this.rows * T;
-    const g = c.getContext('2d');
-    const ox = ci * CHUNK * T;
-    for (const d of this.decor) {
-      if (d.x < ox - 170 || d.x > ox + CHUNK * T + 170) continue;
-      const fn = DECOR[d.type];
-      if (fn) { g.save(); g.translate(d.x - ox, d.y); fn(g, this.pal, mulberry32(d.seed)); g.restore(); }
-    }
-    for (let cc = 0; cc < CHUNK; cc++) {
-      const col = ci * CHUNK + cc;
-      if (col < 0 || col >= this.cols) continue;
-      for (let r = 0; r < this.rows; r++) drawTile(g, this, col, r, cc * T, r * T);
-    }
-    this.chunks.set(ci, c);
-    return c;
-  }
-  draw(ctx, x0, x1) {
-    const c0 = Math.floor(x0 / (CHUNK * T)), c1 = Math.floor(x1 / (CHUNK * T));
-    for (let ci = Math.max(0, c0); ci <= c1; ci++) {
-      if (ci * CHUNK >= this.cols) break;
-      ctx.drawImage(this.chunk(ci), ci * CHUNK * T, 0);
-    }
-  }
-}
-
-// axis-separated AABB vs tile collision. b: {x,y (center), w,h, vx,vy}
-function moveBody(b, dt, L) {
-  b.grounded = false; b.hitWall = 0; b.hitCeil = false; b.onOneWay = false;
-  const hw = b.w / 2, hh = b.h / 2;
-  if (b.vx !== 0) {
-    let nx = b.x + b.vx * dt;
-    const top = Math.floor((b.y - hh + 1) / T), bot = Math.floor((b.y + hh - 1) / T);
-    if (b.vx > 0) {
-      const tx = Math.floor((nx + hw) / T);
-      for (let ty = top; ty <= bot; ty++) if (L.solid(tx, ty)) { nx = tx * T - hw - 0.01; b.vx = 0; b.hitWall = 1; break; }
-    } else {
-      const tx = Math.floor((nx - hw) / T);
-      for (let ty = top; ty <= bot; ty++) if (L.solid(tx, ty)) { nx = (tx + 1) * T + hw + 0.01; b.vx = 0; b.hitWall = -1; break; }
-    }
-    b.x = nx;
-  }
-  let ny = b.y + b.vy * dt;
-  const left = Math.floor((b.x - hw + 1) / T), right = Math.floor((b.x + hw - 1) / T);
-  if (b.vy >= 0) {
-    const ty = Math.floor((ny + hh) / T);
-    const prevBottom = b.y + hh;
-    for (let tx = left; tx <= right; tx++) {
-      const t = L.get(tx, ty);
-      if (t === 1 || (t === 2 && !b.dropThrough && prevBottom <= ty * T + 1)) {
-        ny = ty * T - hh; b.vy = 0; b.grounded = true;
-        if (t === 2) b.onOneWay = true;
-        break;
+  items() {
+    const sc = this.sc = new Scatter(), c = this.t.c; this.mat('prop', () => uber({ detail: 0.7, bump: 0.012, tone: 0.65, rim: 0.12, snow: this.t.snow ? 0.9 : 0 }));
+    for (const it of this.b.items) {
+      const m = this.propMat(it.x, it.z), inn = m === this.mats.inner ? 'i' : ''; let y = (it.y === null ? this.groundAt(it.x, it.z, this.baseY(it.x, it.z) + 0.6) : it.y) + (it.dy || 0);
+      const h = it.h || 0, sn = Math.sin(h), cs = Math.cos(h), off = (a, l) => [it.x - sn * a + cs * l, it.z - cs * a - sn * l];
+      switch (it.k) {
+        case 'pillar': sc.add('pillar' + it.r, this.solidGeo('pillar', Build.pillar, it.r), m, it.x, y, it.z, hash2(it.x, it.z) * 6); this.cyl(it.x, it.z, it.r * 1.02, y - 30, y); break;
+        case 'plank': sc.add('plank' + it.l, this.solidGeo('plank', Build.plank, it.l, it.w), m, it.x, y, it.z, h); this.box(it.x, it.z, it.w / 2, it.l / 2, y - 0.3, y, h); for (const e of [1, -1]) { const [x, z] = off(0, e * it.w * 0.49); this.box(x, z, 0.06, it.l / 2 - 0.3, y - 0.3, y + 0.95, h); } break;
+        case 'spikes': sc.add('spikes' + it.w + it.d, this.solidGeo('spikes', Build.spikes, it.w, it.d), m, it.x, y, it.z, h); break;
+        case 'gate': sc.add('gate', this.solidGeo('gate', Build.gate), m, it.x, y, it.z, h + Math.PI); for (const e of [1, -1]) { const [x, z] = off(0, e * 3.25); this.box(x, z, 0.4, 0.4, y - 1, y + 5, h); } for (const e of [1, -1]) { const [x, z] = off(-1.4, e * 4.3); this.lamp(x, z, 2, h, sc); } break;
+        case 'torii': { const s = it.s || 1; sc.add('torii' + inn, this.solidGeo('torii', Build.torii), m, it.x, y, it.z, h, s); for (const e of [1, -1]) { const [x, z] = off(0, e * 2.28 * s); this.cyl(x, z, 0.27 * s, y - 1, y + 5 * s).face = 0.2 * s; } break; }
+        case 'shrine': sc.add('shrine', this.solidGeo('shrine', Build.shrine), m, it.x, y, it.z, h); this.box(it.x, it.z, 0.95, 0.85, y - 1, y + 3, h); this.lampPts.push({ x: it.x + sn * 0.0 - Math.sin(h) * 1.1, y: y + 1.6, z: it.z - Math.cos(h) * 1.1, k: 1.1 }); break;
+        case 'andon': case 'chochin': case 'candles': { const hung = it.k === 'chochin'; sc.add(it.k + inn, this.solidGeo(it.k, Build[it.k]), m, it.x, y, it.z, h + (it.ry || 0), it.s || 1, { shadow: !hung }); this.lampPts.push({ x: it.x, y: y + (hung ? 0 : it.k === 'andon' ? 0.75 : 1.15), z: it.z, k: it.lk || (hung ? 1.2 : 1), col: hung ? '#ff8a50' : null }); if (it.k === 'andon') this.cyl(it.x, it.z, 0.2, y - 1, y + 0.95); if (it.k === 'candles') this.box(it.x, it.z, 0.66, 0.16, y - 1, y + 0.9, h + (it.ry || 0)); break; }
+        case 'timber': case 'dais': case 'rails': case 'icicles': case 'shimenawa': { const a = it.args || []; sc.add(it.k + a.join() + inn, this.solidGeo(it.k, Build[it.k], ...a), m, it.x, y, it.z, h + (it.ry || 0)); if (it.k === 'dais') { this.box(it.x, it.z, (a[0] || 7) / 2, (a[1] || 4) / 2, y - 1, y + 0.3, h); this.box(it.x - sn * -(a[1] || 4) * 0.08, it.z - cs * -(a[1] || 4) * 0.08, (a[0] || 7) * 0.35, (a[1] || 4) * 0.35, y - 1, y + 0.54, h); } if (it.k === 'timber') for (const e of [1, -1]) { const [x, z] = off(0, (e * (a[0] || 5)) / 2); this.cyl(x, z, 0.16, y - 1, y + 3); } break; }
+        case 'stoneLantern': case 'paperLantern': this.lamp(it.x, it.z, it.k === 'stoneLantern' ? 1 : 2, h, sc); break;
+        case 'hall': case 'keep': { const keep = it.k === 'keep', w = it.w || (keep ? 13 : 11), d = it.d || (keep ? 10 : 7); for (const [e, f] of [[1, 1], [1, -1], [-1, 1], [-1, -1], [0, 1], [0, -1]]) { const [x, z] = off((e * d) / 2, (f * w) / 2); y = Math.min(y, this.height(x, z)); } const g = this.solidGeo('hall', Build.hall, w, d, keep ? it.tiers || 4 : 1); sc.add(it.k, g, m, it.x, y, it.z, h + Math.PI, 1); this.box(it.x, it.z, w / 2 + (keep ? 1.7 : 0.8), d / 2 + (keep ? 1.7 : 0.8), y - 2, y + 12, h); for (const e of [1, -1]) { const [x, z] = off(-d / 2 - 1.5, e * 2.4); this.lampPts.push({ x, y: y + 2.4, z, k: 1.3 }); } break; }
+        case 'wall': { const l = it.l || 6, g = this.solidGeo('wall', Build.wall, l, it.t || 3.4); sc.add('wall' + l + it.t, g, m, it.x, y, it.z, h + (it.ry || 0)); this.box(it.x, it.z, l / 2, 0.55, y - 2, y + 4, h + (it.ry || 0)).face = (h2) => (h2 - y > 1.38 ? 0.257 : 0.58 - 0.06 * clamp(Math.floor((h2 - y + 0.19) / 0.48), 0, 2)); break; }
+        case 'column': { const g = this.solidGeo('column', Build.column, it.t || 4, it.broken); sc.add('column' + it.t + it.broken + inn, g, m, it.x, y, it.z, h, 1); this.cyl(it.x, it.z, 0.46, y - 1, y + (it.t || 4) + 0.6).face = 0.336; break; }
+        case 'hut': sc.add('hut', this.solidGeo('hut', Build.hut, true), m, it.x, y, it.z, h + (it.ry || 0)); this.box(it.x, it.z, 3.1, 2.4, y - 1, y + 2.6, h + (it.ry || 0)); if (it.fire !== false) { this.fires.push({ x: it.x, y: y + 0.4, z: it.z, s: 1.6 }, { x: it.x + 1.6, y: y + 1.5, z: it.z - 0.8, s: 1 }); this.lampPts.push({ x: it.x, y: y + 2.2, z: it.z, k: 2.6, fire: true }); } break;
+        case 'banner': this.banner(sc, m, it.x, y, it.z, h + (it.ry || 0)); break;
+        case 'fire': sc.add('fire' + inn, this.solidGeo('fireBowl', (b) => { b.mat('#1c1716', 0.6, 0.6).cyl(0.2, 0.36, 0.3, 0, 0.95, 0, 0, 0, 0, 10).mat('#ff7a2a', 0.8, 0, 5).cyl(0.3, 0.3, 0.02, 0, 1.08, 0); for (let i = 0; i < 3; i++) { const a = i * 2.094; b.mat('#1c1716', 0.6, 0.6).rod([Math.cos(a) * 0.4, -0.1, Math.sin(a) * 0.4], [Math.cos(a) * 0.18, 1, Math.sin(a) * 0.18], 0.03, 0.03, 6); } }), m, it.x, y, it.z, 0); this.cyl(it.x, it.z, 0.35, y - 1, y + 1.2); this.fires.push({ x: it.x, y: y + 1.1, z: it.z, s: 0.75 }); this.lampPts.push({ x: it.x, y: y + 1.7, z: it.z, k: 1.6, fire: true }); break;
+        case 'rockbig': { const s = it.s || 2, g = this.geo('rock' + (it.v || 0), () => rockGeo(it.v || 0)); sc.add('rk' + (it.v || 0), g, this.rockMat(), it.x, y + s * 0.2, it.z, h + (it.ry || 0), s); this.cyl(it.x, it.z, s * 0.85, y - 2, y + s * 1.05); break; }
+        default: { sc.add(it.k + inn, this.solidGeo(it.k, Build[it.k]), m, it.x, y, it.z, h + (it.ry || 0), it.s || 1); const F = FOOT[it.k], S = it.s || 1; if (Array.isArray(F)) { this.box(it.x, it.z, F[0] * S, F[1] * S, y - 1, y + (TOP[it.k] || 2.2) * S, h + (it.ry || 0)).face = F[1]; break; } if (F) { this.cyl(it.x, it.z, F * S, y - 1, y + (TOP[it.k] || 2) * S); if (it.k === 'furnace') this.lampPts.push({ x: it.x - sn * -1.6, y: y + 1.3, z: it.z - cs * -1.6, k: 2.4, fire: true }); break; } const r = { fence: 0, sign: 0.2, grave: 0.36, barrel: 0.36, stump: 0.42, foxStatue: 0.5, brokenPost: 0.2 }[it.k]; if (r) this.cyl(it.x, it.z, r, y - 1, y + 1.4); }
       }
     }
-  } else {
-    const ty = Math.floor((ny - hh) / T);
-    for (let tx = left; tx <= right; tx++) if (L.solid(tx, ty)) { ny = (ty + 1) * T + hh + 0.01; b.vy = 0; b.hitCeil = true; break; }
+    for (const c2 of this.circles) c2.done = true; void c;
   }
-  b.y = ny;
-}
-
-// ---------- level builder ----------
-class Builder {
-  constructor(rows = 18) {
-    this.rows = rows; this.cells = []; this.cx = 0; this.seg = 0;
-    this.spawns = []; this.signs = []; this.shrines = []; this.lanterns = []; this.spawnCols = [];
-    this.arenaDef = null; this.startCol = 3; this.ambushDefs = []; this.goalCol = -1;
-  }
-  ensure(c) { while (this.cells.length <= c) this.cells.push(new Uint8Array(this.rows)); }
-  fill(c0, r0, w, h, v) {
-    for (let c = c0; c < c0 + w; c++) {
-      if (c < 0) continue;
-      this.ensure(c);
-      for (let r = r0; r < r0 + h; r++) if (r >= 0 && r < this.rows) this.cells[c][r] = v;
-    }
-  }
-  topAt(c) {
-    this.ensure(c);
-    for (let r = 0; r < this.rows; r++) { const v = this.cells[c][r]; if (v === 1 || v === 2) return r; }
-    return this.rows;
-  }
-  ground(len, top = 14) { this.seg = this.cx; this.fill(this.cx, top, len, this.rows - top, 1); this.cx += len; return this; }
-  pit(len) { this.seg = this.cx; this.ensure(this.cx + len - 1); this.cx += len; return this; }
-  block(dx, row, w, h) { this.fill(this.seg + dx, row, w, h, 1); return this; }
-  plat(dx, row, w) { this.fill(this.seg + dx, row, w, 1, 2); return this; }
-  spikes(dx, w) {
-    for (let c = this.seg + dx; c < this.seg + dx + w; c++) { const r = this.topAt(c); if (r > 0 && r < this.rows) this.cells[c][r - 1] = 3; }
-    return this;
-  }
-  enemy(type, dx, opts = {}) { this.spawns.push({ type, c: this.seg + dx, opts }); return this; }
-  sign(dx, text) { this.signs.push({ c: this.seg + dx, text }); return this; }
-  shrine(dx) { this.shrines.push({ c: this.seg + dx }); return this; }
-  lantern(dx) { this.lanterns.push({ c: this.seg + dx }); return this; }
-  start(dx) { this.startCol = this.seg + dx; return this; }
-  spawn(dx) { this.spawnCols.push(this.seg + dx); return this; } // PvP respawn point
-  goal(dx) { this.goalCol = this.seg + dx; return this; }        // reaching this gate clears a stage with no boss
-  wall() { return this.ground(2, 0); }
-  // a flat killing floor: gates slam shut and waves of [type, dx, opts] drop in until all are dead
-  ambush(len, waves, o = {}) {
-    const c0 = this.cx, top = o.top || 14;
-    this.seg = c0;
-    this.fill(c0, top, len, this.rows - top, 1);
-    for (const [dx, row, w] of o.plats || []) this.fill(c0 + dx, row, w, 1, 2);
-    this.ambushDefs.push({ c0, c1: c0 + len, top, waves });
-    this.cx += len;
-    return this;
-  }
-  arena(len, boss, o = {}) {
-    const c0 = this.cx, top = o.top || 14;
-    this.seg = c0;
-    this.fill(c0, top, len, this.rows - top, 1);
-    this.fill(c0 + len - 2, 0, 2, top, 1);
-    for (const [dx, row, w] of o.plats || []) this.fill(c0 + dx, row, w, 1, 2);
-    const def = { c0, c1: c0 + len, top, boss, gateSpikes: [] };
-    if (o.spikeWalls) {
-      for (let r = top - 5; r < top; r++) {
-        this.cells[c0 + len - 3][r] = 6;
-        def.gateSpikes.push([c0 + 1, r, 5]);
+  rockMat() { return this.mat('rock', () => terrainMaterial(this.t)); } // same shader as the ground, so boulders belong to it: moss, snow and lava included
+  lamp(x, z, kind, h, sc) { const k = kind === 1 ? 'stoneLantern' : 'paperLantern', y = this.place(sc || this.sc, k, x, z, h); this.cyl(x, z, kind === 1 ? 0.3 : 0.12, y - 1, y + (kind === 1 ? 2 : 2.6)); this.lampPts.push({ x: x + (kind === 1 ? 0 : 0.55 * Math.cos(h)), y: y + (kind === 1 ? 1.5 : 2.1), z: z - (kind === 1 ? 0 : 0.55 * Math.sin(h)), k: kind === 1 ? 0.8 : 1 }); }
+  banner(sc, m, x, y, z, h) { sc.add('banner', this.solidGeo('banner', Build.banner), m, x, y, z, h); sc.add('cloth', this.geo('cloth', () => bannerCloth(this.t.banner || '#8a1a20', this.t.mon)), this.mat('cloth', () => uber({ wind: true, side: THREE.DoubleSide, rim: 0.1 })), x, y, z, h); }
+  scenery() {
+    const t = this.t, sc = this.sc, R = mulberry32(77), P = this.all, N = new V3(), leaf = {}, m = this.mat('prop');
+    const bark = this.mat('bark', () => uber({ detail: 1.6, bump: 0.03, tone: 0.8, rim: 0.12, snow: t.snow ? 0.8 : 0 }));
+    const tree = (kind, x, z, s) => { const v = Math.floor(R() * 3), T = this.geo('tree' + kind + v, () => { const q = treeGeo(kind, v + 1); q.dispose = () => { q.wood.dispose(); if (q.leaves) q.leaves.dispose(); }; return q; }), y = this.height(x, z) - 0.15, ry = R() * TAU; sc.add('w' + kind + v, T.wood, kind === 'bamboo' ? this.mat('culm', () => { const c = uber({ detail: 2, bump: 0.002, tone: 0.5, rim: 0.3 }); c.u.uTint.value.set(t.culm || '#5d7d3a'); return c; }) : bark, x, y, z, ry, s); if (T.leaves) { const lk = kind + Math.floor(R() * 2); sc.add('l' + lk + v, T.leaves, this.mat('leaf' + lk, () => foliageMaterial(kind, t.leaf[lk.endsWith('0') ? 0 : 1], { snow: t.snow && kind === 'pine' ? 1 : 0, thru: t.thru })), x, y, z, ry, s); } leaf[kind] = 1; if (this.edge(x, z) < 6) this.cyl(x, z, (kind === 'bamboo' ? 0.1 : 0.32) * s, y - 1, y + 5); };
+    // everything grows along the road: sample positions beside the path
+    for (let i = 0; i < P.length; i++) {
+      const p = P[i], cs = Math.cos(p.h), sn = Math.sin(p.h); if (p.rm !== undefined || (p.cv && !t.caveGrow)) continue;
+      for (const e of [1, -1]) for (const [kind, dens, d0, d1, s0 = 0.8, s1 = 1.3] of t.plants) {
+        if (R() > dens) continue; const d = p.w + lerp(d0, d1, Math.pow(R(), 1.5)), a = R() - 0.5, x = p.x + cs * d * e - sn * a, z = p.z - sn * d * e - cs * a, ed = this.edge(x, z); if (ed < d0 * 0.8 || this.I[this.idx(x, z)] || (this.near(x, z).length && this.near(x, z).some((o) => o.wall)) || x < this.ox + 2 || z < this.oz + 2 || x > this.ox + this.nx - 3 || z > this.oz + this.nz - 3) continue;
+        this.normalAt(x, z, N); const y = this.height(x, z), s = lerp(s0, s1, R()); if (y < this.baseY(x, z) - 14 || (t.water !== undefined && y < t.water + 0.3)) continue;
+        if (kind === 'rock') { const v = Math.floor(R() * 4), g = this.geo('rock' + v, () => rockGeo(v)), q = s * (0.5 + R() * 0.9); sc.add('rk' + v, g, this.rockMat(), x, y + q * 0.1, z, R() * 6, q, { rx: (R() - 0.5) * 0.5, sy: 0.6 + R() * 0.6 }); if (ed < 5 && q > 0.5) this.cyl(x, z, q * 0.8, y - 1, y + q * 0.7); }
+        else if (treeKinds.has(kind)) { if (N.y > 0.5) tree(kind, x, z, s); }
+        else if (N.y > 0.72) { if (kind === 'banner') this.banner(sc, m, x, y, z, p.h + (e > 0 ? Math.PI : 0)); else if (kind === 'stoneLantern' || kind === 'paperLantern') this.lamp(x, z, kind === 'stoneLantern' ? 1 : 2, p.h + (e > 0 ? Math.PI : 0)); else { this.place(sc, kind, x, z, kind === 'fence' ? p.h + Math.PI / 2 : R() * 6, s); if (kind !== 'fence') this.cyl(x, z, 0.35 * s, y - 1, y + 1); } }
       }
     }
-    this.arenaDef = def;
-    this.cx += len;
-    return this;
+    // stone steps where the road climbs
+    const st = this.geo('step', () => { const b = new GB(); const Q = mulberry32(2); for (let i = 0; i < 5; i++) b.mat(this.t.c.stone, 0.92).box(0.195, 0.3, 0.52, (i - 2) * 0.2, -0.15 + (Q() - 0.5) * 0.02, 0, (Q() - 0.5) * 0.03, 0, (Q() - 0.5) * 0.03, 0.025); return b.build(); });
+    for (let i = 1; i < P.length; i++) if (P[i].kind === 'steps' && !P[i].cut) for (const k of [0.25, 0.75]) { const a = P[i - 1], b = P[i]; sc.add('step', st, m, lerp(a.x, b.x, k), lerp(a.y, b.y, k) + 0.1, lerp(a.z, b.z, k), b.h, 1, { sx: Math.min(b.w * 1.25, 5.2) }); }
+    sc.build(this.group);
   }
-  build(pal) {
-    const cols = this.cells.length;
-    const L = new Level(cols, this.rows, pal);
-    for (let c = 0; c < cols; c++) for (let r = 0; r < this.rows; r++) L.tiles[r * cols + c] = this.cells[c][r];
-    const yAt = (c) => this.topAt(c) * T;
-    L.start = { x: this.startCol * T + T / 2, y: yAt(this.startCol) - 30 };
-    L.spawns = this.spawns.map((s) => ({ type: s.type, x: s.c * T + T / 2, y: yAt(s.c), opts: s.opts }));
-    L.signs = this.signs.map((s) => ({ x: s.c * T + T / 2, y: yAt(s.c), text: s.text }));
-    L.shrines = this.shrines.map((s) => ({ x: s.c * T + T / 2, y: yAt(s.c), used: false }));
-    L.lanterns = this.lanterns.map((s) => ({ x: s.c * T + T / 2, y: yAt(s.c), ph: Math.random() * 6 }));
-    L.spawnPts = this.spawnCols.map((c) => ({ x: c * T + T / 2, y: yAt(c) }));
-    L.arena = this.arenaDef ? Object.assign({ started: false }, this.arenaDef) : null;
-    L.ambushes = this.ambushDefs.map((a) => Object.assign({ state: 0, wave: -1, foes: [], wait: 0 }, a));
-    if (this.goalCol >= 0) L.goal = { x: this.goalCol * T + T / 2, y: yAt(this.goalCol) };
-    this.scatter(L, pal);
-    return L;
-  }
-  // scenery: trees, stones, banners... sprinkled over open ground, clear of anything you need to read
-  scatter(L, pal) {
-    const kinds = pal.decor;
-    if (!kinds) return;
-    const R = mulberry32(L.cols * 131 + kinds.length * 17 + 5);
-    const busy = new Set();
-    const mark = (c, n) => { for (let i = -n; i <= n; i++) busy.add(c + i); };
-    for (const s of this.signs) mark(s.c, 1);
-    for (const s of this.shrines) mark(s.c, 2);
-    for (const s of this.lanterns) mark(s.c, 1);
-    if (this.goalCol >= 0) mark(this.goalCol, 3);
-    const small = { tuft: 1, rock: 1, fern: 1, grave: 1, fence: 1 };
-    for (let c = 1; c < L.cols - 1; c++) {
-      const top = this.topAt(c);
-      if (top >= this.rows || top < 4 || this.cells[c][top] !== 1 || this.cells[c][top - 1] !== 0 || busy.has(c)) continue;
-      if (R() > 0.34) continue;
-      let type = kinds[Math.floor(R() * kinds.length)];
-      let room = true;
-      for (let r = top - 5; r < top; r++) if (r >= 0 && this.cells[c][r] !== 0) room = false;
-      const inFight = (this.arenaDef && c >= this.arenaDef.c0) || this.ambushDefs.some((a) => c >= a.c0 && c < a.c1);
-      if (!small[type] && (!room || (inFight && R() < 0.6))) type = 'tuft';
-      L.decor.push({ type, x: c * T + T / 2 + (R() - 0.5) * 16, y: top * T, seed: Math.floor(R() * 1e9) });
-      if (!small[type]) c += 1;
-    }
-  }
-}
-
-// ---------- terrain tile rendering ----------
-function drawTile(g, L, c, r, x, y) {
-  const t = L.get(c, r), pal = L.pal;
-  if (t === 1) {
-    const h = hash2(c, r), h2 = hash2(c + 91, r * 3 + 7), h3 = hash2(c * 7 + 3, r + 11);
-    const open = (v) => v !== 1;
-    const top = r > 0 && open(L.get(c, r - 1));
-    g.fillStyle = pal.rock; g.fillRect(x, y, T, T);
-    if (pal.brick) {
-      // dressed stone: two courses per tile, staggered joints
-      for (let k = 0; k < 2; k++) {
-        const by = y + k * 20, off = ((r * 2 + k) % 2) * 20, hv = hash2(c * 5 + k, r * 9 + k);
-        g.globalAlpha = 0.1 + hv * 0.16; g.fillStyle = hv < 0.5 ? pal.rockLight : pal.rockDark;
-        g.fillRect(x, by, T, 20);
-        g.globalAlpha = 0.5; g.fillStyle = pal.rockDark;
-        g.fillRect(x, by + 19, T, 1.5);
-        g.fillRect(x + off, by, 1.5, 20);
-        g.globalAlpha = 0.22; g.fillStyle = pal.rockLight; g.fillRect(x, by, T, 1.5);
-      }
-    } else {
-      // low-poly facets
-      g.globalAlpha = 0.16 + h2 * 0.22;
-      g.fillStyle = h < 0.5 ? pal.rockLight : pal.rockDark;
-      g.beginPath();
-      if (h2 < 0.5) { g.moveTo(x, y); g.lineTo(x + T, y); g.lineTo(x + h3 * T * 0.6, y + T); }
-      else { g.moveTo(x + T, y); g.lineTo(x + T, y + T); g.lineTo(x + h3 * T * 0.4, y + T * 0.3); }
-      g.closePath(); g.fill();
-      // strata: a soft band across the rock
-      g.globalAlpha = 0.13; g.fillStyle = h3 < 0.5 ? pal.rockLight : pal.rockDark;
-      const sy = y + 6 + hash2(7, r) * 24;
-      g.beginPath(); g.moveTo(x, sy); g.lineTo(x + T, sy + (hash2(c + 1, r) - 0.5) * 6); g.lineTo(x + T, sy + 4); g.lineTo(x, sy + 5); g.closePath(); g.fill();
-    }
-    // speckle
-    g.globalAlpha = 0.22;
-    for (let k = 0; k < 3; k++) {
-      const hx = hash2(c * 17 + k, r * 13), hy = hash2(c * 3, r * 29 + k);
-      g.fillStyle = k ? pal.rockDark : pal.rockLight;
-      g.fillRect(x + hx * (T - 3), y + hy * (T - 3), 2 + hx * 2, 2);
-    }
-    // depth darkening
-    let depth = 0;
-    for (let k = 1; k <= 5; k++) { if (r - k >= 0 && L.get(c, r - k) === 1) depth++; else break; }
-    if (depth) { g.globalAlpha = Math.min(0.5, depth * 0.09); g.fillStyle = '#000'; g.fillRect(x, y, T, T); }
-    g.globalAlpha = 1;
-    if (h > 0.84 && !pal.brick) {
-      g.strokeStyle = pal.rockDark; g.lineWidth = 1.5;
-      g.beginPath(); g.moveTo(x + h2 * T, y + 8); g.lineTo(x + h3 * T, y + T * 0.55); g.lineTo(x + h2 * T * 0.6 + 6, y + T - 4); g.stroke();
-    }
-    if (open(L.get(c - 1, r)) && c > 0) {
-      g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x, y, 5, T);
-      g.globalAlpha = 0.45; g.fillStyle = pal.rockLight; g.fillRect(x, y, 2, T); g.globalAlpha = 1;
-    }
-    if (open(L.get(c + 1, r)) && c < L.cols - 1) { g.fillStyle = 'rgba(0,0,0,0.34)'; g.fillRect(x + T - 6, y, 6, T); }
-    if (r + 1 < L.rows && open(L.get(c, r + 1))) {
-      g.fillStyle = 'rgba(0,0,0,0.38)'; g.fillRect(x, y + T - 6, T, 6);
-      g.strokeStyle = pal.grassDark; g.lineWidth = 1.2;
-      for (let k = 0; k < 2; k++) {
-        if (hash2(c * 3 + k, r * 5) < 0.55) continue;
-        const vx = x + hash2(c + k, r) * T, len = 10 + hash2(c, r + k) * 30;
-        g.beginPath(); g.moveTo(vx, y + T); g.quadraticCurveTo(vx + 4, y + T + len * 0.5, vx - 2, y + T + len); g.stroke();
-      }
-    }
-    if (top) {
-      // soil lip with a scalloped lower edge, then the turf (or snow) on top
-      g.fillStyle = pal.grassDark;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x + T, y); g.lineTo(x + T, y + 9);
-      for (let k = 3; k >= 0; k--) g.quadraticCurveTo(x + k * 10 + 5, y + 9 + 3 + hash2(c * 4 + k, r) * 5, x + k * 10, y + 9);
-      g.closePath(); g.fill();
-      g.fillStyle = pal.grass; g.fillRect(x, y, T, 6);
-      for (let k = 0; k < 8; k++) {
-        const hh = hash2(c * 13 + k, r * 7 + k);
-        const bx = x + hh * T, bh = 3 + hash2(c + k * 5, r) * 9;
-        g.beginPath(); g.moveTo(bx - 2.5, y + 2); g.lineTo(bx + 2.5, y + 2); g.lineTo(bx + (hh - 0.5) * 6, y - bh); g.closePath(); g.fill();
-      }
-      g.globalAlpha = 0.5; g.fillStyle = '#ffffff'; g.fillRect(x, y, T, 1.5); g.globalAlpha = 1; // light catching the edge
-      if (pal.flower && h3 > 0.8) {
-        const fx = x + 6 + h * 28;
-        g.strokeStyle = pal.grassDark; g.lineWidth = 1; g.beginPath(); g.moveTo(fx, y + 1); g.lineTo(fx + 1, y - 8); g.stroke();
-        g.fillStyle = pal.flower; g.beginPath(); g.arc(fx + 1, y - 9, 2.2, 0, TAU); g.fill();
-      }
-      g.fillStyle = pal.grass;
-      if (open(L.get(c - 1, r))) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + 6, y + 8); g.lineTo(x - 2, y + 14); g.closePath(); g.fill(); }
-      if (open(L.get(c + 1, r))) { g.beginPath(); g.moveTo(x + T, y); g.lineTo(x + T - 6, y + 8); g.lineTo(x + T + 2, y + 14); g.closePath(); g.fill(); }
-    }
-  } else if (t === 2) {
-    // timber walkway: planks on a beam, capped with whatever grows here
-    const wood = mixHex('#6b4a2e', pal.rock, 0.4), woodD = mixHex('#2e1d12', pal.rockDark, 0.4), woodL = mixHex('#a37a4c', pal.rockLight, 0.35);
-    g.fillStyle = woodD; g.fillRect(x, y + 10, T, 7);
-    g.fillStyle = wood; g.fillRect(x, y + 3, T, 9);
-    g.fillStyle = woodL; g.fillRect(x, y + 3, T, 2);
-    g.fillStyle = woodD;
-    g.fillRect(x + 19, y + 3, 1.5, 9);
-    g.fillRect(x + 4 + hash2(c, r) * 8, y + 7, 9, 1);
-    g.fillStyle = pal.grass; g.fillRect(x, y, T, 4);
-    for (let k = 0; k < 4; k++) {
-      const bx = x + hash2(c * 5 + k, r) * T, bh = 2 + hash2(c, r + k) * 6;
-      g.beginPath(); g.moveTo(bx - 2, y + 1); g.lineTo(bx + 2, y + 1); g.lineTo(bx, y - bh); g.closePath(); g.fill();
-    }
-    g.globalAlpha = 0.45; g.fillStyle = '#ffffff'; g.fillRect(x, y, T, 1.2); g.globalAlpha = 1;
-    g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x, y + 16, T, 3);
-    g.fillStyle = woodD;
-    if (L.get(c - 1, r) !== 2) { g.beginPath(); g.moveTo(x + 3, y + 17); g.lineTo(x + 10, y + 17); g.lineTo(x + 3, y + 30); g.closePath(); g.fill(); }
-    if (L.get(c + 1, r) !== 2) { g.beginPath(); g.moveTo(x + T - 3, y + 17); g.lineTo(x + T - 10, y + 17); g.lineTo(x + T - 3, y + 30); g.closePath(); g.fill(); }
-  } else if (t >= 3) {
-    g.save();
-    g.translate(x + T / 2, y + T / 2);
-    g.rotate({ 3: 0, 4: Math.PI, 5: Math.PI / 2, 6: -Math.PI / 2 }[t]);
-    g.fillStyle = '#14181d'; g.fillRect(-T / 2, T / 2 - 6, T, 6);
-    for (let i = 0; i < 4; i++) {
-      const bx = -T / 2 + 5 + i * 10;
-      g.fillStyle = '#c4ced6';
-      g.beginPath(); g.moveTo(bx - 5, T / 2 - 5); g.lineTo(bx + 5, T / 2 - 5); g.lineTo(bx, -T / 2 + 8); g.closePath(); g.fill();
-      g.fillStyle = '#687480';
-      g.beginPath(); g.moveTo(bx, T / 2 - 5); g.lineTo(bx + 5, T / 2 - 5); g.lineTo(bx, -T / 2 + 8); g.closePath(); g.fill();
-      g.fillStyle = '#ffffff'; g.fillRect(bx - 0.6, -T / 2 + 8, 1.2, 5);
-    }
-    g.restore();
-  }
-}
-
-// ---------- scenery baked behind the terrain. Drawn at the origin = where it meets the ground ----------
-// Two tones per palette: a dark body and a rim that catches the light, so scenery sits behind the action.
-function decorCols(pal) {
-  if (!pal._dc) pal._dc = { body: mixHex(pal.near, pal.rockDark, 0.45), rim: mixHex(mixHex(pal.near, pal.rockDark, 0.45), pal.rim || pal.fog, 0.3), leaf: mixHex(pal.grassDark, pal.near, 0.45), leafL: mixHex(pal.grass, pal.near, 0.35) };
-  return pal._dc;
-}
-const DECOR = {
-  tuft(g, pal, R) {
-    const d = decorCols(pal);
-    for (let i = 0; i < 7; i++) {
-      const x = (R() - 0.5) * 26, h = 10 + R() * 20, lean = (R() - 0.5) * 16;
-      g.fillStyle = i % 2 ? d.leaf : d.leafL;
-      g.beginPath(); g.moveTo(x - 2, 2); g.quadraticCurveTo(x + lean * 0.3, -h * 0.6, x + lean, -h); g.quadraticCurveTo(x + lean * 0.5, -h * 0.5, x + 2, 2); g.closePath(); g.fill();
-    }
-  },
-  fern(g, pal, R) {
-    const d = decorCols(pal);
-    g.strokeStyle = d.leafL; g.lineWidth = 2; g.lineCap = 'round';
-    for (let i = 0; i < 5; i++) {
-      const a = -Math.PI / 2 + (i - 2) * 0.42 + (R() - 0.5) * 0.2, l = 20 + R() * 14;
-      g.beginPath(); g.moveTo(0, 2); g.quadraticCurveTo(Math.cos(a) * l * 0.6, Math.sin(a) * l, Math.cos(a) * l * 1.3, Math.sin(a) * l * 0.55); g.stroke();
-    }
-  },
-  rock(g, pal, R) {
-    const d = decorCols(pal), w = 12 + R() * 16, h = 8 + R() * 12;
-    g.fillStyle = d.body; g.beginPath(); g.moveTo(-w, 3); g.lineTo(-w * 0.7, -h * 0.7); g.lineTo(-w * 0.1, -h); g.lineTo(w * 0.6, -h * 0.75); g.lineTo(w, 3); g.closePath(); g.fill();
-    g.fillStyle = d.rim; g.beginPath(); g.moveTo(-w * 0.7, -h * 0.7); g.lineTo(-w * 0.1, -h); g.lineTo(w * 0.6, -h * 0.75); g.lineTo(-w * 0.05, -h * 0.55); g.closePath(); g.fill();
-  },
-  crag(g, pal, R) {
-    const d = decorCols(pal), h = 60 + R() * 70, w = 16 + R() * 12, lean = (R() - 0.5) * 24;
-    g.fillStyle = d.body; g.beginPath(); g.moveTo(-w, 3); g.lineTo(lean - 3, -h); g.lineTo(lean + 5, -h * 0.9); g.lineTo(w, 3); g.closePath(); g.fill();
-    g.fillStyle = d.rim; g.beginPath(); g.moveTo(-w, 3); g.lineTo(lean - 3, -h); g.lineTo(lean - 1, -h * 0.55); g.lineTo(-w * 0.45, 3); g.closePath(); g.fill();
-  },
-  deadTree(g, pal, R) {
-    const d = decorCols(pal), h = 90 + R() * 70;
-    g.strokeStyle = d.body; g.lineCap = 'round'; g.lineWidth = 9;
-    const bx = (R() - 0.5) * 30;
-    g.beginPath(); g.moveTo(0, 4); g.quadraticCurveTo(6, -h * 0.5, bx, -h); g.stroke();
-    for (let i = 0; i < 5; i++) {
-      const t = 0.35 + i * 0.13, x = bx * t * t + 3 * t, y = -h * t, dir = i % 2 ? 1 : -1, l = 24 + R() * 34;
-      g.lineWidth = 4 - i * 0.5;
-      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + dir * l * 0.6, y - 4, x + dir * l, y - 14 - R() * 22); g.stroke();
-      g.lineWidth = 1.6;
-      g.beginPath(); g.moveTo(x + dir * l * 0.6, y - 6); g.lineTo(x + dir * l * 0.8, y - 26 - R() * 10); g.stroke();
-    }
-    g.strokeStyle = d.rim; g.lineWidth = 2; g.beginPath(); g.moveTo(-3, 2); g.quadraticCurveTo(2, -h * 0.5, bx - 2, -h + 4); g.stroke();
-  },
-  pine(g, pal, R) {
-    const d = decorCols(pal), h = 110 + R() * 70;
-    g.fillStyle = d.body; g.fillRect(-4, -h * 0.35, 8, h * 0.35 + 4);
-    for (let i = 0; i < 5; i++) {
-      const w = h * (0.34 - i * 0.055), y = -h * 0.22 - i * h * 0.16;
-      g.fillStyle = d.body; g.beginPath(); g.moveTo(-w, y); g.lineTo(w, y); g.lineTo(0, y - h * 0.3); g.closePath(); g.fill();
-      g.fillStyle = pal.pkind === 'snow' ? mixHex(pal.grass, pal.near, 0.35) : d.rim; // snow (or light) on the boughs
-      g.beginPath(); g.moveTo(-w, y); g.lineTo(-w * 0.2, y - h * 0.05); g.lineTo(0, y - h * 0.3); g.lineTo(-w * 0.45, y - h * 0.1); g.closePath(); g.fill();
-    }
-  },
-  bamboo(g, pal, R) {
-    const d = decorCols(pal);
-    for (let k = 0; k < 3; k++) {
-      const x = (k - 1) * 13 + (R() - 0.5) * 6, h = 150 + R() * 110, lean = (R() - 0.5) * 20, w = 5 + R() * 2.5;
-      g.strokeStyle = k === 1 ? d.leafL : d.leaf; g.lineWidth = w; g.lineCap = 'butt';
-      g.beginPath(); g.moveTo(x, 4); g.quadraticCurveTo(x + lean * 0.2, -h * 0.5, x + lean, -h); g.stroke();
-      g.strokeStyle = d.body; g.lineWidth = 1.4;
-      for (let j = 1; j < 8; j++) { const t = j / 8, px = x + lean * t * t, py = -h * t; g.beginPath(); g.moveTo(px - w / 2 - 1, py); g.lineTo(px + w / 2 + 1, py); g.stroke(); }
-      g.fillStyle = d.leafL;
-      for (let j = 0; j < 7; j++) {
-        const t = 0.55 + R() * 0.45, px = x + lean * t * t, py = -h * t, a = (R() - 0.5) * 2.2, l = 16 + R() * 14;
-        g.save(); g.translate(px, py); g.rotate(a);
-        g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * 0.5, -4, l, 2); g.quadraticCurveTo(l * 0.5, 3, 0, 0); g.fill();
-        g.restore();
-      }
-    }
-  },
-  sakura(g, pal, R) {
-    const d = decorCols(pal), h = 95 + R() * 50;
-    g.strokeStyle = d.body; g.lineCap = 'round'; g.lineWidth = 9;
-    g.beginPath(); g.moveTo(0, 4); g.quadraticCurveTo(-10, -h * 0.4, 6, -h * 0.7); g.stroke();
-    g.lineWidth = 4;
-    for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(2, -h * (0.45 + i * 0.07)); g.lineTo((R() - 0.5) * h * 0.9, -h * (0.7 + R() * 0.2)); g.stroke(); }
-    const pink = mixHex(pal.grass, pal.near, 0.3), pinkL = mixHex(pal.grass, '#ffffff', 0.3);
-    for (let i = 0; i < 16; i++) {
-      const x = (R() - 0.5) * h * 1.05, y = -h * (0.62 + R() * 0.42), rr = 12 + R() * 18;
-      g.fillStyle = i % 3 ? pink : pinkL; g.globalAlpha = 0.9;
-      g.beginPath(); g.arc(x, y, rr, 0, TAU); g.fill();
-    }
-    g.globalAlpha = 1;
-  },
-  pillar(g, pal, R) {
-    const d = decorCols(pal), h = 70 + R() * 90, w = 20 + R() * 12;
-    g.fillStyle = d.body; g.fillRect(-w / 2, -h, w, h + 4);
-    g.fillRect(-w / 2 - 5, -h - 8, w + 10, 9);
-    g.fillRect(-w / 2 - 4, -6, w + 8, 10);
-    g.fillStyle = d.rim; g.fillRect(-w / 2, -h, 4, h); g.fillRect(-w / 2 - 5, -h - 8, w + 10, 2.5);
-    if (R() < 0.5) { g.fillStyle = d.body; g.beginPath(); g.moveTo(-w / 2 - 5, -h - 8); g.lineTo(-w * 0.1, -h - 24 - R() * 20); g.lineTo(w / 2 + 5, -h - 8); g.closePath(); g.fill(); }
-    g.strokeStyle = d.leaf; g.lineWidth = 2; // ivy
-    for (let k = 0; k < 3; k++) { const vx = -w / 2 + R() * w, l = 20 + R() * (h - 30); g.beginPath(); g.moveTo(vx, -h); g.quadraticCurveTo(vx + 7, -h + l * 0.5, vx - 3, -h + l); g.stroke(); }
-  },
-  stoneLantern(g, pal) {
-    const d = decorCols(pal);
-    g.fillStyle = d.body;
-    g.fillRect(-9, -5, 18, 9); g.fillRect(-4, -30, 8, 26); g.fillRect(-10, -34, 20, 5); g.fillRect(-7, -48, 14, 14);
-    g.beginPath(); g.moveTo(-17, -47); g.quadraticCurveTo(0, -52, 17, -47); g.lineTo(5, -60); g.lineTo(-5, -60); g.closePath(); g.fill();
-    g.fillRect(-2, -66, 4, 7);
-    g.fillStyle = d.rim; g.fillRect(-4, -30, 2.5, 26); g.fillRect(-10, -34, 20, 1.5);
-    g.fillStyle = hexA(pal.lamp, 0.85); g.fillRect(-3.5, -45, 7, 8);
-  },
-  banner(g, pal, R) {
-    const d = decorCols(pal), h = 120 + R() * 30;
-    const cloth = mixHex(pal.banner || '#a3262e', pal.near, 0.35);
-    g.fillStyle = d.body; g.fillRect(-2, -h, 4, h + 4); g.fillRect(-2, -h + 4, 26, 3);
-    g.fillStyle = cloth;
-    g.beginPath(); g.moveTo(3, -h + 7); g.lineTo(24, -h + 7);
-    g.quadraticCurveTo(27, -h * 0.6, 22, -h * 0.28); g.lineTo(3, -h * 0.3); g.closePath(); g.fill();
-    g.fillStyle = mixHex(cloth, '#ffffff', 0.5);
-    g.beginPath(); g.arc(13, -h * 0.72, 5.5, 0, TAU); g.fill();
-    g.fillStyle = cloth; g.fillRect(8, -h * 0.72 - 1, 10, 2);
-  },
-  fence(g, pal, R) {
-    const d = decorCols(pal);
-    g.fillStyle = d.body;
-    for (let i = -2; i <= 2; i++) { const hh = 22 + R() * 10; g.fillRect(i * 13 - 2.5, -hh, 5, hh + 3); }
-    g.save(); g.rotate((R() - 0.5) * 0.08); g.fillRect(-32, -18, 64, 4); g.fillRect(-32, -8, 64, 3); g.restore();
-    g.fillStyle = d.rim; for (let i = -2; i <= 2; i++) g.fillRect(i * 13 - 2.5, -22, 1.5, 20);
-  },
-  grave(g, pal, R) {
-    const d = decorCols(pal), h = 26 + R() * 14;
-    g.save(); g.rotate((R() - 0.5) * 0.25);
-    g.fillStyle = d.body; g.fillRect(-7, -h, 14, h + 4); g.fillRect(-11, -4, 22, 7);
-    g.fillStyle = d.rim; g.fillRect(-7, -h, 3, h); g.fillRect(-7, -h, 14, 2);
-    g.restore();
-  },
-  torii(g, pal, R) {
-    const d = decorCols(pal), h = 120 + R() * 30, w = h * 0.8;
-    const red = mixHex('#c3262f', pal.near, 0.4);
-    g.fillStyle = red;
-    g.fillRect(-w * 0.38, -h, 9, h + 4); g.fillRect(w * 0.38 - 9, -h, 9, h + 4);
-    g.fillRect(-w * 0.48, -h * 0.8, w * 0.96, 7);
-    g.fillStyle = d.body;
-    g.beginPath(); g.moveTo(-w * 0.62, -h * 1.03); g.quadraticCurveTo(0, -h * 0.94, w * 0.62, -h * 1.03);
-    g.lineTo(w * 0.55, -h * 0.91); g.quadraticCurveTo(0, -h * 0.85, -w * 0.55, -h * 0.91); g.closePath(); g.fill();
-    g.fillRect(-w * 0.38 - 2, -5, 13, 8); g.fillRect(w * 0.38 - 11, -5, 13, 8);
-    g.fillStyle = mixHex(red, '#ffffff', 0.25); g.fillRect(-w * 0.38, -h, 2.5, h);
-  },
-};
-
-// ---------- world props (lanterns, shrines, signs, the goal gate) ----------
-function drawLantern(ctx, l, pal, time) {
-  const x = l.x, y = l.y;
-  const fl = 0.85 + Math.sin(time * 7 + l.ph) * 0.08 + Math.sin(time * 13 + l.ph) * 0.05;
-  Gfx.glow(ctx, x, y - 38, 96, pal.lamp, 0.5 * fl);
-  ctx.fillStyle = '#10161a';
-  ctx.fillRect(x - 9, y - 6, 18, 6);
-  ctx.fillRect(x - 3, y - 30, 6, 24);
-  ctx.fillRect(x - 8, y - 32, 16, 3);
-  ctx.fillStyle = pal.lamp; ctx.globalAlpha = fl;
-  ctx.fillRect(x - 6, y - 45, 12, 12);
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 2, y - 42, 4, 6);
-  ctx.fillStyle = '#10161a';
-  ctx.fillRect(x - 0.6, y - 45, 1.2, 12);
-  ctx.beginPath(); ctx.moveTo(x - 14, y - 44); ctx.quadraticCurveTo(x, y - 47, x + 14, y - 44); ctx.lineTo(x + 4, y - 54); ctx.lineTo(x - 4, y - 54); ctx.closePath(); ctx.fill();
-  ctx.fillRect(x - 6, y - 34, 12, 2);
-  Gfx.glow(ctx, x, y - 39, 22, '#ffffff', 0.35 * fl);
-}
-
-function drawShrine(ctx, s, pal, time) {
-  const x = s.x, y = s.y;
-  if (!s.used) Gfx.glow(ctx, x, y - 30, 120, '#ffe8a8', 0.42 + Math.sin(time * 3) * 0.12);
-  ctx.fillStyle = '#1a1310';
-  ctx.fillRect(x - 24, y - 8, 48, 8); ctx.fillRect(x - 20, y - 12, 40, 4);
-  ctx.fillStyle = '#6a2f20'; ctx.fillRect(x - 16, y - 42, 32, 30);
-  ctx.fillStyle = '#4a1f15'; ctx.fillRect(x - 16, y - 42, 5, 30); ctx.fillRect(x + 11, y - 42, 5, 30);
-  ctx.fillStyle = s.used ? '#2a1a14' : '#ffe8a8'; ctx.fillRect(x - 8, y - 34, 16, 20);
-  if (!s.used) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 3, y - 30, 6, 10); }
-  ctx.fillStyle = '#1a1310';
-  ctx.fillRect(x - 0.7, y - 34, 1.4, 20); ctx.fillRect(x - 8, y - 25, 16, 1.4);
-  ctx.beginPath(); ctx.moveTo(x - 30, y - 40); ctx.quadraticCurveTo(x, y - 50, x + 30, y - 40); ctx.lineTo(x + 18, y - 60); ctx.lineTo(x - 18, y - 60); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#3a2a22'; ctx.fillRect(x - 18, y - 62, 36, 3);
-  ctx.strokeStyle = '#e8dcb0'; ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.moveTo(x - 17, y - 42); ctx.quadraticCurveTo(x, y - 36, x + 17, y - 42); ctx.stroke();
-  ctx.fillStyle = '#fff';
-  for (let i = -1; i <= 1; i++) { ctx.fillRect(x + i * 9 - 1.5, y - 40, 3, 6); }
-}
-
-function drawSign(ctx, s) {
-  ctx.fillStyle = '#20150f'; ctx.fillRect(s.x - 2.5, s.y - 36, 5, 36);
-  ctx.fillStyle = '#8a6844'; ctx.fillRect(s.x - 16, s.y - 48, 32, 19);
-  ctx.fillStyle = '#b08a5c'; ctx.fillRect(s.x - 16, s.y - 48, 32, 3);
-  ctx.fillStyle = '#4a3422'; ctx.fillRect(s.x - 16, s.y - 31, 32, 2);
-  ctx.fillStyle = '#2a1c14'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillText('!', s.x, s.y - 34);
-}
-
-// the gate at the end of a road: walk through it to finish the chapter
-function drawGoal(ctx, gl, pal, time) {
-  const x = gl.x, y = gl.y, h = 150, w = 120;
-  Gfx.glow(ctx, x, y - 70, 170, pal.lamp, 0.4 + Math.sin(time * 2) * 0.1);
-  ctx.fillStyle = '#c3262f';
-  ctx.fillRect(x - w * 0.42, y - h, 11, h); ctx.fillRect(x + w * 0.42 - 11, y - h, 11, h);
-  ctx.fillRect(x - w * 0.56, y - h * 0.8, w * 1.12, 8);
-  ctx.fillStyle = '#e04a50'; ctx.fillRect(x - w * 0.42, y - h, 3, h); ctx.fillRect(x + w * 0.42 - 11, y - h, 3, h);
-  ctx.fillStyle = '#15100f';
-  ctx.beginPath(); ctx.moveTo(x - w * 0.72, y - h * 1.04); ctx.quadraticCurveTo(x, y - h * 0.95, x + w * 0.72, y - h * 1.04);
-  ctx.lineTo(x + w * 0.64, y - h * 0.92); ctx.quadraticCurveTo(x, y - h * 0.86, x - w * 0.64, y - h * 0.92); ctx.closePath(); ctx.fill();
-  ctx.fillRect(x - w * 0.42 - 3, y - 7, 17, 7); ctx.fillRect(x + w * 0.42 - 14, y - 7, 17, 7);
-  ctx.fillStyle = '#ffe8a8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = '800 16px "Shippori Mincho B1", serif'; ctx.fillText('進', x, y - h * 0.87 + 14);
-}
-
-// ---------- parallax backgrounds ----------
-const BGW = 2048, BGH = 720;
-const Shapes = {
-  mountains(g, R, base, minH, maxH, step, col) {
-    g.fillStyle = col;
-    const pts = [];
-    for (let x = 0; x < BGW; x += step * (0.6 + R() * 0.8)) pts.push([x, base - minH - R() * (maxH - minH)]);
-    pts.push([BGW, pts[0][1]]);
-    g.beginPath(); g.moveTo(0, BGH);
-    for (const p of pts) g.lineTo(p[0], p[1]);
-    g.lineTo(BGW, BGH); g.closePath(); g.fill();
-  },
-  // rounded, rolling hills
-  hills(g, R, base, amp, step, col) {
-    g.fillStyle = col;
-    g.beginPath(); g.moveTo(0, BGH);
-    let x = 0, y = base - R() * amp; const y0 = y;
-    g.lineTo(0, y);
-    while (x < BGW) {
-      const nx = Math.min(BGW, x + step * (0.7 + R() * 0.7)), ny = nx >= BGW ? y0 : base - R() * amp;
-      g.bezierCurveTo(x + (nx - x) * 0.5, y, x + (nx - x) * 0.5, ny, nx, ny);
-      x = nx; y = ny;
-    }
-    g.lineTo(BGW, BGH); g.closePath(); g.fill();
-  },
-  // sharp snow-capped peak
-  peak(g, R, x, base, w, h, col, cap) {
-    g.fillStyle = col;
-    g.beginPath(); g.moveTo(x - w, base + 300); g.lineTo(x - w * 0.12, base - h); g.lineTo(x + w * 0.1, base - h * 0.96); g.lineTo(x + w, base + 300); g.closePath(); g.fill();
-    if (cap) {
-      g.fillStyle = cap;
-      g.beginPath(); g.moveTo(x - w * 0.12, base - h); g.lineTo(x + w * 0.1, base - h * 0.96); g.lineTo(x + w * 0.3, base - h * 0.7);
-      g.lineTo(x + w * 0.12, base - h * 0.76); g.lineTo(x, base - h * 0.66); g.lineTo(x - w * 0.14, base - h * 0.78); g.lineTo(x - w * 0.32, base - h * 0.68); g.closePath(); g.fill();
-    }
-  },
-  monolith(g, R, x, base, w, h, col) {
-    g.fillStyle = col;
-    g.fillRect(x, base - h, w, h + 400);
-    g.fillRect(x - w * 0.12, base - h - 14, w * 1.24, 16);
-    if (R() < 0.6) { const s = 10 + R() * 26; g.fillRect(x + w * (0.1 + R() * 0.6), base - h - 50 - R() * 80, s, s); }
-    if (R() < 0.4) { const s = 6 + R() * 14; g.fillRect(x + w * R(), base - h - 120 - R() * 60, s, s); }
-  },
-  pillar(g, R, x, base, w, h, col) {
-    g.fillStyle = col;
-    g.fillRect(x, base - h, w, h + 400);
-    g.fillRect(x - 7, base - h - 10, w + 14, 12);
-    if (R() < 0.5) { g.beginPath(); g.moveTo(x, base - h - 10); g.lineTo(x + w * 0.35, base - h - 26 - R() * 34); g.lineTo(x + w, base - h - 10); g.closePath(); g.fill(); }
-    g.strokeStyle = col; g.lineWidth = 2;
-    for (let k = 0; k < 4; k++) {
-      const vx = x - 6 + R() * (w + 12), l = 40 + R() * 160;
-      g.beginPath(); g.moveTo(vx, base - h); g.quadraticCurveTo(vx + 10, base - h + l * 0.5, vx - 3, base - h + l); g.stroke();
-    }
-  },
-  pine(g, R, x, base, h, col) {
-    g.fillStyle = col;
-    g.fillRect(x - 3, base - h * 0.3, 6, h * 0.3 + 300);
-    for (let i = 0; i < 4; i++) {
-      const w = h * (0.42 - i * 0.08), y = base - h * 0.2 - i * h * 0.2;
-      g.beginPath(); g.moveTo(x - w, y); g.lineTo(x + w, y); g.lineTo(x, y - h * 0.32); g.closePath(); g.fill();
-    }
-  },
-  tree(g, R, x, base, h, col, blobCol) {
-    g.strokeStyle = col; g.lineWidth = 8; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(x, base + 300); g.lineTo(x, base); g.quadraticCurveTo(x + 10, base - h * 0.5, x + (R() - 0.5) * 40, base - h * 0.8); g.stroke();
-    g.lineWidth = 4;
-    for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(x, base - h * (0.4 + i * 0.15)); g.lineTo(x + (R() - 0.5) * h * 0.8, base - h * (0.6 + i * 0.12)); g.stroke(); }
-    if (blobCol) {
-      g.fillStyle = blobCol;
-      for (let i = 0; i < 9; i++) { g.beginPath(); g.arc(x + (R() - 0.5) * h * 0.8, base - h * (0.65 + R() * 0.3), 14 + R() * 22, 0, TAU); g.fill(); }
-    }
-  },
-  bamboo(g, R, x, base, h, w, col) {
-    const lean = (R() - 0.5) * 50;
-    g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'butt';
-    g.beginPath(); g.moveTo(x, base + 300); g.lineTo(x, base); g.quadraticCurveTo(x + lean * 0.2, base - h * 0.5, x + lean, base - h); g.stroke();
-    g.fillStyle = col;
-    for (let j = 0; j < 9; j++) {
-      const t = 0.5 + R() * 0.5, px = x + lean * t * t, py = base - h * t, a = (R() - 0.5) * 2.4, l = w * 3 + R() * w * 3;
-      g.save(); g.translate(px, py); g.rotate(a);
-      g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * 0.5, -w * 0.7, l, w * 0.3); g.quadraticCurveTo(l * 0.5, w * 0.5, 0, 0); g.fill();
-      g.restore();
-    }
-  },
-  // thatched farmhouse; burnt = roof beams only
-  house(g, R, x, base, w, col, burnt) {
-    g.fillStyle = col;
-    const h = w * 0.42;
-    g.fillRect(x - w * 0.42, base - h, w * 0.84, h + 300);
-    if (burnt) {
-      g.strokeStyle = col; g.lineWidth = Math.max(3, w * 0.03);
-      for (let i = 0; i < 5; i++) { const t = -0.5 + i * 0.25; g.beginPath(); g.moveTo(x + t * w, base - h); g.lineTo(x + t * w * 0.4, base - h - w * (0.2 + R() * 0.2)); g.stroke(); }
-    } else {
-      g.beginPath(); g.moveTo(x - w * 0.6, base - h + 4); g.quadraticCurveTo(x - w * 0.2, base - h - w * 0.2, x - w * 0.08, base - h - w * 0.42);
-      g.lineTo(x + w * 0.08, base - h - w * 0.42); g.quadraticCurveTo(x + w * 0.2, base - h - w * 0.2, x + w * 0.6, base - h + 4); g.closePath(); g.fill();
-    }
-  },
-  smoke(g, R, x, base, h, col) {
-    for (let i = 0; i < 14; i++) {
-      const t = i / 14, rr = 14 + t * 60;
-      g.fillStyle = col;
-      g.beginPath(); g.arc(x + t * t * 220 + (R() - 0.5) * 24, base - t * h, rr * (t > 0.75 ? (1 - t) * 4 : 1), 0, TAU); g.fill();
-    }
-    g.globalAlpha = 1;
-  },
-  torii(g, x, base, h, col) {
-    g.fillStyle = col;
-    const w = h * 0.9;
-    g.fillRect(x - w * 0.38, base - h, h * 0.07, h + 300);
-    g.fillRect(x + w * 0.38 - h * 0.07, base - h, h * 0.07, h + 300);
-    g.fillRect(x - w * 0.48, base - h * 0.78, w * 0.96, h * 0.06);
-    g.beginPath();
-    g.moveTo(x - w * 0.62, base - h * 1.02); g.quadraticCurveTo(x, base - h * 0.92, x + w * 0.62, base - h * 1.02);
-    g.lineTo(x + w * 0.55, base - h * 0.9); g.quadraticCurveTo(x, base - h * 0.84, x - w * 0.55, base - h * 0.9); g.closePath(); g.fill();
-  },
-  pagoda(g, x, base, w, tiers, col) {
-    g.fillStyle = col;
-    let y = base;
-    for (let i = 0; i < tiers; i++) {
-      const tw = w * (1 - i * 0.13), th = w * 0.42;
-      g.fillRect(x - tw * 0.32, y - th, tw * 0.64, th);
-      g.beginPath();
-      g.moveTo(x - tw * 0.62, y - th + 4); g.quadraticCurveTo(x - tw * 0.3, y - th - 2, x - tw * 0.2, y - th - 14);
-      g.lineTo(x + tw * 0.2, y - th - 14); g.quadraticCurveTo(x + tw * 0.3, y - th - 2, x + tw * 0.62, y - th + 4); g.closePath(); g.fill();
-      y -= th + 10;
-    }
-    g.fillRect(x - 2, y - 40, 4, 44);
-  },
-  castle(g, x, base, s, col) {
-    g.fillStyle = col;
-    g.beginPath(); g.moveTo(x - 200 * s, base + 200); g.lineTo(x - 150 * s, base - 90 * s); g.lineTo(x + 150 * s, base - 90 * s); g.lineTo(x + 200 * s, base + 200); g.closePath(); g.fill();
-    Shapes.pagoda(g, x, base - 90 * s, 260 * s, 4, col);
-  },
-  // long curtain wall with crenellations and corner towers
-  rampart(g, R, base, h, col) {
-    g.fillStyle = col;
-    g.fillRect(0, base - h, BGW, h + 300);
-    for (let x = 0; x < BGW; x += 46) g.fillRect(x, base - h - 12, 30, 14);
-    for (let x = 180; x < BGW; x += 620) {
-      g.beginPath(); g.moveTo(x - 70, base + 200); g.lineTo(x - 52, base - h - 40); g.lineTo(x + 52, base - h - 40); g.lineTo(x + 70, base + 200); g.closePath(); g.fill();
-      Shapes.pagoda(g, x, base - h - 40, 150, 2, col);
-    }
-  },
-  flag(g, x, base, h, col) {
-    g.fillStyle = col; g.fillRect(x, base - h, 4, h + 200); g.fillRect(x + 4, base - h + 6, 30, h * 0.5);
-  },
-  cloud(g, R, x, y, w, col) {
-    g.fillStyle = col;
-    for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(x + (R() - 0.5) * w, y + (R() - 0.5) * w * 0.12, w * (0.2 + R() * 0.25), w * 0.07, 0, 0, TAU); g.fill(); }
-  },
-  // small warm lights (windows, lanterns): painted after the fog so they stay bright
-  lights(g, R, n, y0, y1, col, r = 2.2) {
+  grass() {
+    const t = this.t; this.grassG = new THREE.Group(); this.group.add(this.grassG); if (!t.grass) return;
+    const g = this.geo('grass', () => grassGeo(t.grass.kind)), mat = this.mat('grass', () => grassMaterial(new THREE.Color(t.grass.root).lerp(new THREE.Color(t.ground), 0.6), t.grass.tip)), R = mulberry32(5), S = 13, cells = new Map(), N = new V3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
+    const n = Math.round(this.nx * this.nz * (t.grass.d || 2.4) * Gfx.T.grass);
     for (let i = 0; i < n; i++) {
-      const x = R() * BGW, y = y0 + R() * (y1 - y0);
-      const gr = g.createRadialGradient(x, y, 0, x, y, r * 7);
-      gr.addColorStop(0, hexA(col, 0.55)); gr.addColorStop(1, hexA(col, 0));
-      g.fillStyle = gr; g.fillRect(x - r * 7, y - r * 7, r * 14, r * 14);
-      g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+      const x = this.ox + 1 + R() * (this.nx - 3), z = this.oz + 1 + R() * (this.nz - 3), d = this.edge(x, z); if (d > 26 || d < -9) continue;
+      if (R() > smooth(-3.6, 0.2, d + (vnoise(x * 0.4, z * 0.4) - 0.5) * 5) || R() < smooth(8, 26, d)) continue; this.normalAt(x, z, N); if (N.y < 0.74) continue; const y = this.height(x, z); if (y < this.baseY(x, z) - 6 || (t.water !== undefined && y < t.water)) continue;
+      if (this.I[this.idx(x, z)] || (this.near(x, z).length && this.groundAt(x, z) > y + 0.05)) continue;
+      const k = Math.floor(x / S) + ',' + Math.floor(z / S); if (!cells.has(k)) cells.set(k, []); const s = 0.7 + R() * 0.75; cells.get(k).push(M.clone().compose(new V3(x, y - 0.03, z), Q.setFromEuler(E.set(-N.z * -0.6, R() * TAU, -N.x * 0.6)).clone(), new V3(s, s * (0.8 + vnoise(x * 0.12, z * 0.12) * 0.7), s)));
     }
-  },
-};
-
-// make(parallax factor, seed, fog amount, painter, optional lights painter)
-const BG_THEMES = {
-  road(make, pal) {
-    make(0.05, 61, 0.55, (g, R) => Shapes.mountains(g, R, 600, 90, 250, 150, mixHex(pal.far, pal.skyMid, 0.5)));
-    make(0.12, 62, 0.5, (g, R) => Shapes.hills(g, R, 600, 110, 260, pal.far));
-    make(0.24, 63, 0.45, (g, R) => {
-      Shapes.hills(g, R, 660, 50, 320, pal.mid);
-      for (let i = 0; i < 7; i++) { const x = 120 + i * 280 + R() * 90; Shapes.house(g, R, x, 640 + R() * 20, 120 + R() * 60, pal.mid, R() < 0.6); }
-      for (let i = 0; i < 4; i++) Shapes.smoke(g, R, 200 + i * 520 + R() * 80, 600, 380, pal.mid);
-    }, (g, R) => Shapes.lights(g, R, 26, 600, 660, '#ff8a3a', 2.4));
-    make(0.42, 64, 0.35, (g, R) => {
-      for (let i = 0; i < 10; i++) Shapes.tree(g, R, R() * BGW, 700, 160 + R() * 150, pal.near, null);
-      for (let i = 0; i < 3; i++) Shapes.house(g, R, 300 + i * 700 + R() * 100, 700, 220, pal.near, true);
-    }, (g, R) => Shapes.lights(g, R, 14, 640, 700, '#ffb060', 3));
-  },
-  ruins(make, pal) {
-    make(0.05, 11, 0.5, (g, R) => Shapes.mountains(g, R, 600, 80, 220, 140, mixHex(pal.far, pal.skyBot, 0.45)));
-    make(0.12, 14, 0.55, (g, R) => { for (let i = 0; i < 9; i++) Shapes.monolith(g, R, R() * BGW, 620, 90 + R() * 160, 260 + R() * 300, mixHex(pal.far, pal.skyBot, 0.2)); });
-    make(0.22, 12, 0.5, (g, R) => { for (let i = 0; i < 13; i++) Shapes.monolith(g, R, R() * BGW, 650, 60 + R() * 140, 200 + R() * 330, pal.far); });
-    make(0.42, 13, 0.35, (g, R) => { for (let i = 0; i < 8; i++) Shapes.pillar(g, R, R() * BGW, 700, 40 + R() * 50, 300 + R() * 260, pal.mid); });
-  },
-  foothills(make, pal) {
-    make(0.05, 71, 0.45, (g, R) => {
-      Shapes.mountains(g, R, 620, 120, 300, 110, mixHex(pal.far, pal.skyMid, 0.5));
-      g.fillStyle = mixHex(pal.far, pal.skyMid, 0.35);
-      g.beginPath(); g.moveTo(1100, 720); g.lineTo(1420, 170); g.lineTo(1520, 170); g.lineTo(1880, 720); g.closePath(); g.fill();
-    }, (g) => {
-      const gr = g.createRadialGradient(1470, 170, 4, 1470, 170, 190);
-      gr.addColorStop(0, 'rgba(255,200,110,0.9)'); gr.addColorStop(0.3, 'rgba(255,120,50,0.45)'); gr.addColorStop(1, 'rgba(255,90,40,0)');
-      g.fillStyle = gr; g.fillRect(1260, -30, 420, 400);
-      g.strokeStyle = 'rgba(255,150,60,0.8)'; g.lineWidth = 3; g.lineCap = 'round';
-      g.beginPath(); g.moveTo(1465, 176); g.quadraticCurveTo(1440, 330, 1380, 470); g.stroke();
-      g.beginPath(); g.moveTo(1480, 176); g.quadraticCurveTo(1530, 300, 1600, 430); g.stroke();
-    });
-    make(0.14, 72, 0.5, (g, R) => Shapes.mountains(g, R, 660, 60, 260, 60, pal.far));
-    make(0.26, 73, 0.45, (g, R) => { Shapes.mountains(g, R, 700, 30, 200, 44, pal.mid); }, (g, R) => Shapes.lights(g, R, 18, 560, 700, '#ff7a30', 2));
-    make(0.44, 74, 0.3, (g, R) => { for (let i = 0; i < 12; i++) Shapes.tree(g, R, R() * BGW, 710, 130 + R() * 150, pal.near, null); });
-  },
-  ember(make, pal) {
-    make(0.05, 21, 0.4, (g, R) => {
-      Shapes.mountains(g, R, 620, 100, 260, 120, mixHex(pal.far, pal.skyMid, 0.4));
-      g.fillStyle = mixHex(pal.far, pal.skyMid, 0.25);
-      g.beginPath(); g.moveTo(900, 720); g.lineTo(1180, 230); g.lineTo(1260, 230); g.lineTo(1560, 720); g.closePath(); g.fill();
-    }, (g) => {
-      const gr = g.createRadialGradient(1220, 230, 4, 1220, 230, 150);
-      gr.addColorStop(0, 'rgba(255,200,100,0.85)'); gr.addColorStop(1, 'rgba(255,120,60,0)');
-      g.fillStyle = gr; g.fillRect(1060, 80, 320, 300);
-    });
-    make(0.13, 24, 0.5, (g, R) => Shapes.mountains(g, R, 660, 80, 280, 90, mixHex(pal.far, pal.skyMid, 0.15)));
-    make(0.22, 22, 0.5, (g, R) => Shapes.mountains(g, R, 690, 60, 280, 70, pal.far));
-    make(0.42, 23, 0.4, (g, R) => {
-      for (let i = 0; i < 9; i++) Shapes.tree(g, R, R() * BGW, 700, 150 + R() * 140, pal.mid, null);
-      Shapes.torii(g, 700, 700, 220, pal.mid); Shapes.torii(g, 1700, 700, 170, pal.mid);
-    }, (g, R) => Shapes.lights(g, R, 10, 620, 700, '#ffb050', 2.4));
-  },
-  steps(make, pal) {
-    const cap = mixHex(pal.grass, pal.skyBot, 0.25);
-    make(0.04, 81, 0.5, (g, R) => { for (let i = 0; i < 6; i++) Shapes.peak(g, R, 150 + i * 350 + R() * 120, 640, 200 + R() * 120, 330 + R() * 220, mixHex(pal.far, pal.skyMid, 0.5), cap); });
-    make(0.1, 82, 0.5, (g, R) => {
-      for (let i = 0; i < 7; i++) Shapes.peak(g, R, R() * BGW, 680, 150 + R() * 110, 260 + R() * 200, pal.far, cap);
-      for (let i = 0; i < 5; i++) Shapes.cloud(g, R, R() * BGW, 330 + R() * 200, 300 + R() * 200, 'rgba(255,240,235,0.4)');
-    });
-    make(0.22, 83, 0.45, (g, R) => {
-      Shapes.hills(g, R, 690, 90, 300, pal.mid);
-      for (let i = 0; i < 4; i++) Shapes.torii(g, 200 + i * 520 + R() * 60, 640 + R() * 20, 120 + R() * 40, pal.mid);
-      for (let i = 0; i < 12; i++) Shapes.pine(g, R, R() * BGW, 630 + R() * 60, 70 + R() * 50, pal.mid);
-    });
-    make(0.42, 84, 0.3, (g, R) => { for (let i = 0; i < 13; i++) Shapes.pine(g, R, R() * BGW, 705, 130 + R() * 150, pal.near); });
-  },
-  peaks(make, pal) {
-    const cap = mixHex(pal.grass, pal.skyBot, 0.2);
-    make(0.05, 31, 0.6, (g, R) => {
-      for (let i = 0; i < 9; i++) Shapes.peak(g, R, R() * BGW, 700, 70 + R() * 130, 300 + R() * 300, mixHex(pal.far, pal.skyBot, 0.5), cap);
-      for (let i = 0; i < 6; i++) Shapes.cloud(g, R, R() * BGW, 250 + R() * 250, 300 + R() * 200, 'rgba(255,255,255,0.35)');
-    });
-    make(0.12, 34, 0.5, (g, R) => { for (let i = 0; i < 7; i++) Shapes.peak(g, R, R() * BGW, 720, 130 + R() * 120, 240 + R() * 220, mixHex(pal.far, pal.skyBot, 0.2), cap); });
-    make(0.22, 32, 0.5, (g, R) => {
-      Shapes.mountains(g, R, 690, 80, 280, 90, pal.far);
-      for (let i = 0; i < 14; i++) Shapes.pine(g, R, R() * BGW, 560 + R() * 80, 60 + R() * 50, pal.far);
-    });
-    make(0.42, 33, 0.35, (g, R) => { for (let i = 0; i < 14; i++) Shapes.pine(g, R, R() * BGW, 700, 120 + R() * 140, pal.mid); });
-  },
-  woods(make, pal) {
-    make(0.05, 91, 0.6, (g, R) => Shapes.hills(g, R, 560, 160, 300, mixHex(pal.far, pal.skyBot, 0.45)));
-    make(0.12, 92, 0.6, (g, R) => { for (let i = 0; i < 46; i++) Shapes.bamboo(g, R, R() * BGW, 700, 420 + R() * 260, 5 + R() * 3, mixHex(pal.far, pal.skyBot, 0.2)); });
-    make(0.24, 93, 0.5, (g, R) => { for (let i = 0; i < 34; i++) Shapes.bamboo(g, R, R() * BGW, 710, 460 + R() * 240, 8 + R() * 5, pal.mid); },
-      (g, R) => Shapes.lights(g, R, 16, 380, 620, pal.lamp, 3.2));
-    make(0.44, 94, 0.3, (g, R) => { for (let i = 0; i < 20; i++) Shapes.bamboo(g, R, R() * BGW, 720, 520 + R() * 200, 14 + R() * 8, pal.near); },
-      (g, R) => Shapes.lights(g, R, 9, 330, 560, pal.lamp, 4.5));
-  },
-  shrine(make, pal) {
-    make(0.05, 41, 0.5, (g, R) => Shapes.mountains(g, R, 640, 90, 240, 130, mixHex(pal.far, pal.skyBot, 0.4)));
-    make(0.12, 44, 0.5, (g, R) => Shapes.hills(g, R, 640, 120, 280, mixHex(pal.far, pal.skyBot, 0.15)));
-    make(0.22, 42, 0.5, (g, R) => {
-      Shapes.pagoda(g, 500, 640, 190, 5, pal.far); Shapes.pagoda(g, 1500, 650, 140, 3, pal.far);
-      for (let i = 0; i < 8; i++) Shapes.tree(g, R, R() * BGW, 660, 120 + R() * 90, pal.far, pal.far);
-    }, (g, R) => Shapes.lights(g, R, 14, 470, 640, pal.lamp, 2.2));
-    make(0.42, 43, 0.35, (g, R) => {
-      for (let i = 0; i < 5; i++) Shapes.torii(g, 150 + i * 410 + R() * 60, 700, 200 + R() * 60, pal.mid);
-      for (let i = 0; i < 6; i++) Shapes.tree(g, R, R() * BGW, 700, 170 + R() * 100, pal.mid, mixHex(pal.mid, pal.grass, 0.28));
-    });
-  },
-  wall(make, pal) {
-    make(0.05, 101, 0.5, (g, R) => Shapes.mountains(g, R, 620, 100, 260, 130, mixHex(pal.far, pal.skyBot, 0.5)));
-    make(0.12, 102, 0.5, (g, R) => { Shapes.castle(g, 1300, 610, 1.25, mixHex(pal.far, pal.skyBot, 0.2)); Shapes.hills(g, R, 660, 60, 300, mixHex(pal.far, pal.skyBot, 0.2)); },
-      (g, R) => Shapes.lights(g, R, 12, 250, 520, '#ffb060', 1.8));
-    make(0.24, 103, 0.45, (g, R) => Shapes.rampart(g, R, 660, 150, pal.mid), (g, R) => Shapes.lights(g, R, 20, 470, 500, '#ffa050', 2.6));
-    make(0.44, 104, 0.3, (g, R) => {
-      g.fillStyle = pal.near; g.fillRect(0, 640, BGW, 200);
-      for (let x = 0; x < BGW; x += 46) g.fillRect(x, 628, 30, 14);
-      for (let i = 0; i < 8; i++) Shapes.flag(g, R() * BGW, 640, 260 + R() * 60, pal.near);
-    });
-  },
-  castle(make, pal) {
-    make(0.05, 51, 0.45, (g, R) => Shapes.mountains(g, R, 640, 100, 260, 120, mixHex(pal.far, pal.skyBot, 0.35)));
-    make(0.12, 54, 0.5, (g, R) => Shapes.rampart(g, R, 640, 90, mixHex(pal.far, pal.skyBot, 0.12)), (g, R) => Shapes.lights(g, R, 16, 520, 545, '#ff9050', 1.8));
-    make(0.22, 52, 0.5, (g, R) => {
-      Shapes.castle(g, 1000, 620, 1.1, pal.far);
-      for (let i = 0; i < 10; i++) Shapes.pine(g, R, R() * BGW, 650, 70 + R() * 60, pal.far);
-    }, (g, R) => Shapes.lights(g, R, 18, 300, 560, '#ffb060', 2));
-    make(0.42, 53, 0.35, (g, R) => {
-      g.fillStyle = pal.mid; g.fillRect(0, 600, BGW, 200);
-      for (let x = 0; x < BGW; x += 46) g.fillRect(x, 588, 30, 14);
-      for (let i = 0; i < 7; i++) Shapes.flag(g, R() * BGW, 610, 280, pal.mid);
-    });
-  },
-};
-
-function buildBackground(pal, theme) {
-  const layers = [];
-  const make = (factor, seed, fogA, painter, lights) => {
-    // paint into a triple-wide canvas, then fold the overflow back so the strip tiles seamlessly
-    const c = document.createElement('canvas'); c.width = BGW * 3; c.height = BGH;
-    const g = c.getContext('2d');
-    g.translate(BGW, 0); painter(g, mulberry32(seed));
-    const img = document.createElement('canvas'); img.width = BGW; img.height = BGH;
-    const ig = img.getContext('2d');
-    ig.drawImage(c, 0, 0); ig.drawImage(c, -BGW, 0); ig.drawImage(c, -2 * BGW, 0);
-    // rim light: tint the whole silhouette, then lay the original back over it a few pixels down-right
-    if (pal.rim) {
-      const sil = document.createElement('canvas'); sil.width = BGW; sil.height = BGH;
-      sil.getContext('2d').drawImage(img, 0, 0);
-      ig.globalCompositeOperation = 'source-atop';
-      ig.fillStyle = hexA(pal.rim, 0.5 + factor * 0.6); ig.fillRect(0, 0, BGW, BGH);
-      ig.globalCompositeOperation = 'source-over';
-      ig.drawImage(sil, 1.5, 3);
-    }
-    if (fogA > 0) {
-      ig.globalCompositeOperation = 'source-atop';
-      const gr = ig.createLinearGradient(0, BGH * 0.3, 0, BGH);
-      gr.addColorStop(0, hexA(pal.fog, 0)); gr.addColorStop(1, hexA(pal.fog, fogA));
-      ig.fillStyle = gr; ig.fillRect(0, 0, BGW, BGH);
-      ig.globalCompositeOperation = 'source-over';
-    }
-    if (lights) {
-      const R = mulberry32(seed + 1000);
-      for (const off of [0, -BGW, BGW]) { ig.save(); ig.translate(off, 0); lights(ig, mulberry32(seed + 1000)); ig.restore(); }
-      void R;
-    }
-    layers.push({ c: img, factor });
-  };
-  (BG_THEMES[theme] || BG_THEMES.ruins)(make, pal);
-  return layers;
+    for (const l of cells.values()) { const m = new THREE.InstancedMesh(g, mat, l.length); l.forEach((q, i) => m.setMatrixAt(i, q)); m.computeBoundingSphere(); m.receiveShadow = true; m.matrixAutoUpdate = false; this.grassG.add(m); }
+  }
+  water() {
+    const g = this.own1(new THREE.PlaneGeometry(this.nx + 300, this.nz + 300, 1, 1).rotateX(-Math.PI / 2)), t = this.t;
+    const m = this.own1(new THREE.ShaderMaterial({ uniforms: { ...fogUniforms(), uTime: U.uTime, uNoise: U.uNoise, uDeep: { value: new THREE.Color(t.waterCol || '#06181c') }, uSky: { value: new THREE.Color(t.skyMid) }, uMoon: { value: new THREE.Color(t.moon) } }, vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `varying vec3 vW; uniform float uTime; uniform sampler2D uNoise; uniform vec3 uDeep, uSky, uMoon; ${FOG_GLSL}
+      void main() { vec3 ray = vW - cameraPosition, v = normalize(ray); float d = length(ray); vec2 p = vW.xz; vec2 g = texture2D(uNoise, p * 0.05 + uTime * 0.012).rg + texture2D(uNoise, p * 0.13 - uTime * 0.02).gr - 0.93; vec2 g2 = texture2D(uNoise, p * 0.4 + uTime * 0.05).rg - 0.47;
+        vec3 n = normalize(vec3((g.x + g2.x * 0.4) * 0.22, 1.0, (g.y + g2.y * 0.4) * 0.22)); vec3 r = reflect(v, n); float f = 0.04 + 0.96 * pow(1.0 - max(dot(-v, n), 0.0), 5.0);
+        vec3 c = mix(uDeep, mix(uSky * 1.3, uFogCol * 1.4, smoothstep(0.5, 0.0, r.y)), f); c += uMoon * pow(max(dot(r, uSunDir), 0.0), 220.0) * 14.0 + uFogSun * pow(max(dot(r, uSunDir), 0.0), 12.0) * 0.5; vec4 fg = fogAt(ray, cameraPosition.y); gl_FragColor = vec4(mix(c, fg.rgb, fg.a), 1.0); }` }));
+    const w = new THREE.Mesh(g, m); w.position.set(this.ox + this.nx / 2, t.water, this.oz + this.nz / 2); w.updateMatrix(); w.matrixAutoUpdate = false; this.group.add(w);
+  }
+  lava() {
+    const m = new THREE.Mesh(this.own1(new THREE.PlaneGeometry(this.nx + 240, this.nz + 240, 1, 1).rotateX(-Math.PI / 2)), this.mat('lava', lavaMaterial)); m.position.set(this.ox + this.nx / 2, this.t.lava, this.oz + this.nz / 2); m.updateMatrix(); m.matrixAutoUpdate = false; this.group.add(m);
+    for (let i = 4; i < this.path.length; i += 7) { const p = this.path[i]; if (p.L > 0 && p.R > 0 && !p.gap) continue; const e = p.R <= 0 ? 1 : -1, q = p.w + 4; this.lampPts.push({ x: p.x + Math.cos(p.h) * q * e, y: Math.max(this.t.lava + 1.5, p.y - 3), z: p.z - Math.sin(p.h) * q * e, k: 2.2, fire: true, dim: true }); }
+  }
+  // ---------- weather: a box of particles that wraps around the camera, animated entirely on the GPU ----------
+  weather() {
+    const w = this.t.weather; if (!w) return; const n = Math.round(w.n * (0.4 + 0.6 * Gfx.T.grass)), g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv);
+    const s = new Float32Array(n * 4); for (let i = 0; i < n * 4; i++) s[i] = Math.random(); g.setAttribute('aS', new THREE.InstancedBufferAttribute(s, 4)); g.instanceCount = n;
+    const K = { ember: 0, ash: 1, firefly: 2, snow: 3, petal: 4, rain: 5, leaf: 6 }[w.k];
+    const m = this.own1(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: K === 0 || K === 2 ? THREE.AdditiveBlending : THREE.NormalBlending, side: THREE.DoubleSide, defines: { K },
+      uniforms: { ...fogUniforms(), ...skyUniforms(), uTime: U.uTime, uWind: U.uWind, uGust: U.uGust, uCol: { value: new THREE.Color(w.col).multiplyScalar(w.glow || 1) }, uMap: { value: K === 4 || K === 6 ? Tex.petal : Tex.soft }, uSize: { value: w.size || 0.04 }, uSun: U.uSunCol },
+      vertexShader: `attribute vec4 aS; uniform float uTime, uSize, uGust; uniform vec3 uWind; uniform sampler2D uSkyMap; uniform vec4 uSkyP; varying vec2 vUv; varying float vA; varying vec3 vRay;
+        void main() { vUv = uv; vec3 box = vec3(34.0, 17.0, 34.0); float sp = 0.6 + aS.w * 0.8; vec3 vel;
+          #if K == 0
+            vel = vec3(uWind.x * 1.2, 0.9 * sp, uWind.z * 1.2);
+          #elif K == 1 || K == 3
+            vel = vec3(uWind.x * (1.3 + uGust * 9.0), -0.9 * sp, uWind.z * (1.3 + uGust * 9.0));
+          #elif K == 2
+            vel = vec3(0.12, 0.05, 0.1) * (sp - 1.0);
+          #elif K == 5
+            vel = vec3(uWind.x * 3.0, -19.0 * sp, uWind.z * 3.0);
+          #else
+            vel = vec3(uWind.x * 1.5, -0.75 * sp, uWind.z * 1.5);
+          #endif
+          vec3 p = aS.xyz * box + vel * uTime; float ph = aS.w * 40.0;
+          #if K != 5
+            p += vec3(sin(uTime * 0.9 * sp + ph), sin(uTime * 0.7 + ph * 2.0) * 0.4, cos(uTime * 0.8 * sp + ph * 1.3)) * (K == 2 ? 1.3 : 0.5);
+          #endif
+          vec3 rel = mod(p - cameraPosition, box) - box * 0.5; vec3 c = cameraPosition + rel; vec4 mv = viewMatrix * vec4(c, 1.0); float d = -mv.z; float s = uSize * (0.6 + aS.x * 0.8);
+          #if K == 5
+            vec3 dv = (viewMatrix * vec4(normalize(vel), 0.0)).xyz; vec2 dir = normalize(dv.xy + 1e-4); vec2 sd = vec2(-dir.y, dir.x); mv.xyz += vec3(sd * position.x * 0.007 * (1.0 + d * 0.12), 0.0) + dv * position.y * 0.62;
+          #elif K == 4 || K == 6
+            float a = uTime * (1.5 + aS.y * 2.0) + ph, b2 = uTime * 1.1 + ph * 1.7; vec2 q = position.xy; q = mat2(cos(a), -sin(a), sin(a), cos(a)) * q; q.y *= 0.35 + 0.65 * abs(sin(b2)); mv.xy += q * s;
+          #else
+            mv.xy += position.xy * s;
+          #endif
+          vA = smoothstep(0.35, 1.2, d) * smoothstep(17.0, 11.0, length(rel.xz)); vec2 sk = texture2D(uSkyMap, (c.xz - uSkyP.xy) * uSkyP.zw).rg; if (sk.r < 0.985 && c.y < sk.g + 0.3) vA = 0.0; // not under a roof
+          #if K == 2
+            vA *= pow(0.5 + 0.5 * sin(uTime * (0.8 + aS.y) + ph), 3.0);
+          #elif K == 0
+            vA *= 0.6 + 0.4 * sin(uTime * 9.0 + ph);
+          #endif
+          vRay = c - cameraPosition; gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `varying vec2 vUv; varying float vA; varying vec3 vRay; uniform vec3 uCol, uSun; uniform sampler2D uMap; ${FOG_GLSL}
+        void main() { vec4 t = texture2D(uMap, vUv); vec4 fg = fogAt(vRay, cameraPosition.y); float a;
+          #if K == 5
+            a = smoothstep(0.5, 0.0, abs(vUv.x - 0.5)) * smoothstep(0.0, 0.3, vUv.y) * 0.30 * vA; gl_FragColor = vec4(uCol, a * (1.0 - fg.a));
+          #elif K == 0 || K == 2
+            a = t.a * t.a * vA; gl_FragColor = vec4(uCol * (0.4 + 1.6 * t.a), a * (1.0 - fg.a));
+          #else
+            a = t.a * vA; if (a < 0.02) discard; float bl = pow(max(dot(normalize(vRay), uSunDir), 0.0), 3.0); gl_FragColor = vec4(mix(uCol * (0.45 + uSun * 0.5 + bl * uSun), fg.rgb, fg.a), a * 0.9);
+          #endif
+        }` }));
+    const q2 = new THREE.Mesh(g, m); q2.frustumCulled = false; q2.renderOrder = 60; this.group.add(q2);
+  }
+  // ---------- the spirit barrier that closes a fight in ----------
+  barrierMesh() {
+    const g = this.own1(new THREE.CylinderGeometry(1, 1, 1, 96, 1, true)); this.barU = { uK: { value: 0 }, uTime: U.uTime, uNoise: U.uNoise, uCol: { value: new THREE.Color(1, 0.15, 0.1) }, uPlayer: U.uPlayer, uR: { value: 10 } };
+    const m = this.own1(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: this.barU, vertexShader: 'varying vec3 vW; varying vec2 vUv; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `varying vec3 vW; varying vec2 vUv; uniform float uK, uTime, uR; uniform vec3 uCol, uPlayer; uniform sampler2D uNoise;
+        void main() { float a = vUv.x * uR * 0.55, y = vUv.y; float n = texture2D(uNoise, vec2(a * 0.28, y * 0.6 - uTime * 0.22)).r, n2 = texture2D(uNoise, vec2(a * 0.7 + 0.3, y * 1.4 - uTime * 0.5)).r;
+          float f = smoothstep(0.35, 0.95, n * 0.6 + n2 * 0.55 + (0.36 - y * 1.05)); float d = distance(vW, uPlayer), near = smoothstep(9.0, 1.5, d); float g = pow(1.0 - y, 5.0) * 1.1 + f * (0.20 + near * 0.8);
+          float ln = smoothstep(0.93, 1.0, abs(fract(a * 0.5) * 2.0 - 1.0)) * near * 0.35 * (1.0 - y); gl_FragColor = vec4(uCol * (g + ln) * mix(1.25, 2.2, smoothstep(1.0, 12.0, d)), clamp((g + ln) * uK, 0.0, 1.0)); }` }));
+    this.bar = new THREE.Mesh(g, m); this.bar.visible = false; this.bar.renderOrder = 55; this.group.add(this.bar);
+  }
+  setBarrier(c, col) { this.barC = c; if (c) { this.bar.position.set(c.x, c.y + 1.9, c.z); this.bar.scale.set(c.r, 5, c.r); this.barU.uR.value = c.r * TAU; if (col) { const q = this.barU.uCol.value.set(col), l = q.r * 0.3 + q.g * 0.6 + q.b * 0.1; q.multiplyScalar(Math.min(1, 0.3 / l)); } this.bar.visible = true; } }
+  update(dt, cam, fx) {
+    this.time += dt; if (this.bar) { const k = this.barU.uK; k.value += ((this.barC ? 1 : 0) - k.value) * damp(4, dt); if (!this.barC && k.value < 0.01) this.bar.visible = false; }
+    this.lights(dt, cam.position); for (const r of this.rigs) if (r.draw) r.draw(dt, cam, fx);
+    if (fx) for (const f of this.fires) { const d = Math.hypot(f.x - cam.position.x, f.z - cam.position.z); if (d < 42 && Math.random() < dt * 34 * f.s) fx.flame(f.x + (Math.random() - 0.5) * 0.5 * f.s, f.y, f.z + (Math.random() - 0.5) * 0.5 * f.s, f.s); }
+  }
+  lights(dt, p) { // the nearest lamps get the real point lights, cross-fading as you walk
+    const L = Gfx.lamps; for (const l of this.lampPts) l.d = (l.x - p.x) ** 2 + (l.z - p.z) ** 2 + (l.y - p.y) ** 2;
+    const best = this.lampPts.slice().sort((a, b) => a.d - b.d).slice(0, L.length); for (const l of L) if (l.src && !best.includes(l.src)) { l.intensity -= dt * 40; if (l.intensity <= 0) { l.intensity = 0; l.src = null; } }
+    for (const b of best) if (!L.some((l) => l.src === b)) { const f = L.find((l) => !l.src); if (f) { f.src = b; f.position.set(b.x, b.y, b.z); f.color.set(b.col || (b.fire ? '#ff8a3a' : Gfx.lampCol)); f.intensity = 0; } }
+    L.forEach((l, i) => { if (l.src && best.includes(l.src)) { const fl = 0.86 + 0.14 * Math.sin(this.time * (l.src.fire ? 11 : 5) + i * 2) * Math.sin(this.time * 7.3 + i), t = 17 * l.src.k * fl * (this.t.lampK || 1); l.intensity += (t - l.intensity) * damp(5, dt); } });
+  }
+  dispose() { if (U.uSkyMap.value === this.skyT) Gfx.openSky(); for (const r of this.rigs) if (r.dispose) r.dispose(); for (const l of Gfx.lamps) { l.src = null; l.intensity = 0; } if (this.group.parent) this.group.parent.remove(this.group); this.group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); for (const o of this.own) if (o.dispose) o.dispose(); }
 }
+export const CAVE = { cave: true, y: 0 };
+const NONE = [], _w = new V3(), _d = new V3(), _e = new V3(), treeKinds = new Set(['pine', 'dead', 'bamboo', 'maple', 'sakura']);
+export { yawOf };
