@@ -55,9 +55,12 @@ export class Foe {
   physics(dt) {
     const v = this.vel, b = this.body; if (this.held) { const P = this.held, D = 0.72 + this.r, x = P.pos.x + P.fwd.x * D - this.pos.x, z = P.pos.z + P.fwd.z * D - this.pos.z; v.x = clamp(x * 18, -14, 14); v.z = clamp(z * 18, -14, 14); } else if (this.knock > 0) { const k = Math.exp(-(b.grounded ? 3.2 : 0.3) * dt); v.x *= k; v.z *= k; } else { const k = damp(b.grounded || this.fly ? 11 : 1.5, dt); v.x += (this.want.x - v.x) * k; v.z += (this.want.z - v.z) * k; if (this.fly) v.y += (this.want.y - v.y) * k; }
     b.bound = this.bound === undefined ? G.bound : this.bound; b.hitWall = false; const air = !b.grounded; G.world.move(b, dt, this.fly ? { fly: true } : this.grav !== 1 ? { grav: 21 * this.grav } : undefined); if (air && b.grounded && b.landV < -4) { FX.dust(this.pos, 5, this.s); Sound.at(this.pos, 'land'); if (this.s > 1.5) G.shakeAt(this.pos, 0.5); } b.landV = 0; this.tilt = b.hitWall;
+    if (this.boss && G.world.def.duel) this.stayUp();
     if (!this.boss && (this.pos.y < G.world.baseY(this.pos.x, this.pos.z) - 7 || (G.world.burny && this.pos.y < G.world.lavaY(this.pos) + 0.2))) { this.fell(); return; }
     if (!this.boss && this.knock > 0) for (const hz of G.world.hazards) { const dx = this.pos.x - hz.x, dz = this.pos.z - hz.z, c = Math.cos(hz.h), s = Math.sin(hz.h); if (Math.abs(dx * c - dz * s) < hz.w && Math.abs(dx * s + dz * c) < hz.d && this.pos.y < G.world.height(this.pos.x, this.pos.z) + 0.5) { FX.text(a_.set(this.pos.x, this.pos.y + 2, this.pos.z), 'SKEWERED', '#ff6a4a', 26, { font: 'mincho' }); this.hp = 0; this.die({ dmg: 3, dir: new V3(0, 1, 0), p: this.pos.clone().setY(this.pos.y + 0.8), away: new V3(), rho: 0, from: G.player, kind: 'spikes' }); return; } }
   }
+  // a boss knows where the pits are, however he leaps
+  stayUp() { const W = G.world, p = this.pos, s = this.sure || (this.sure = { x: this.A.x, z: this.A.z }); if (!W.floor(p.x, p.z)) { if (W.floor(p.x, s.z)) p.z = s.z; else if (W.floor(s.x, p.z)) p.x = s.x; else { p.x = s.x; p.z = s.z; } const y = W.baseY(p.x, p.z); if (p.y < y) { p.y = y; this.vel.y = Math.max(0, this.vel.y); } } s.x = p.x; s.z = p.z; }
   fell() { this.dead = this.remove = true; G.attackers.delete(this); if (G.world.burny && this.pos.y > G.world.baseY(this.pos.x, this.pos.z) - 13) { for (let i = 0; i < 22; i++) FX.flame(this.pos.x + rand(-0.7, 0.7), this.pos.y + rand(0, 1.8), this.pos.z + rand(-0.7, 0.7), rand(1, 1.8)); Sound.at(this.pos, 'sizzle', 1.2); } if (this.t - this.shoveT < 5 || this.t - (this.hitT || -9) < 5) { FX.text(null, 'RING OUT', '#ffd76a', 26, { font: 'mincho', y: 0.14 }); G.player.onKill(this); Sound.riposte(); } else G.kills++; this.voice('scream', { vol: 0.9, rev: 0.3 }); }
   voice(kind, o) { if (this.T.beast) kind = 'beast'; Sound.voice(this, kind, a_.set(this.pos.x, this.pos.y + this.h * 0.9, this.pos.z), o); }
 
@@ -70,7 +73,7 @@ export class Foe {
   walk(dx, dz, sp) { const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; if (this.body.grounded && !this.boss && (!G.world.safe(this.pos.x + dx * 0.9, this.pos.z + dz * 0.9, this.pos.y) || (G.world.rigs.length && G.world.hot(this.pos.x + dx * 0.9, this.pos.z + dz * 0.9) && !G.world.hot(this.pos.x, this.pos.z)))) { this.dir *= -1; return false; } if (!this.boss && G.world.edge(this.pos.x + dx, this.pos.z + dz) > 3 && G.world.edge(this.pos.x, this.pos.z) < G.world.edge(this.pos.x + dx, this.pos.z + dz)) { this.dir *= -1; return false; } this.want.set(dx * sp, 0, dz * sp); return true; }
   fwd(k = 1, out = c_) { return out.set(-Math.sin(this.yaw) * k, 0, -Math.cos(this.yaw) * k); }
   // walls between the two of you? (asked a few times a second, not every frame)
-  look(dt) { if (!G.world.maze) return; if ((this.wallT -= dt) > 0) return; this.wallT = 0.22; const P = this.P; this.walled = this.flat() > 1.2 && G.world.blocked(a_.set(this.pos.x, this.pos.y + 1.3, this.pos.z).clone(), P.centre(b_).clone()); }
+  look(dt) { const W = G.world, cut = !!W.def.duel; if (!W.maze && !cut) return; if ((this.wallT -= dt) > 0) return; this.wallT = 0.22; const P = this.P; this.cut = cut && !W.walkable(this.pos, P.pos); this.walled = (W.maze || this.kind === 'archer') && this.flat() > 1.2 && W.blocked(a_.set(this.pos.x, this.pos.y + 1.3, this.pos.z).clone(), P.centre(b_).clone()); }
   veiled() { return G.world.maze && !!G.world.hitSeg(a_.set(this.pos.x, this.pos.y + 1.5, this.pos.z).clone(), this.P.centre(b_).clone()); }
   // round the corner and through the door
   follow() { const t = G.world.toward(this.pos, this.P.pos), dx = t.x - this.pos.x, dz = t.z - this.pos.z; this.ps = { k: 'run' }; const y = yawOf(dx, dz); this.yaw += angDiff(this.yaw, y) * 0.12; this.walk(dx, dz, this.speed); }
@@ -88,7 +91,7 @@ export class Foe {
     while (!this.aware) { this.set('idle'); this.ps = { k: this.lurk ? 'wind' : 'low', rho: -1.57, u: 1 }; if (this.sleep) { this.o.crouch = 0.9; this.o.lean = 0.5; this.o.headPitch = 0.5; } const dt = yield; if (this.sees()) { this.alert(); } else if (this.P.dead) yield; void dt; }
     while (true) {
       const dt = yield; const P = this.P; if (P.dead) { this.ps = { k: 'low' }; this.free(); continue; }
-      if (this.state !== 'near') this.set('near'); this.ps = { k: 'idle' }; this.face(dt, 7); const d = this.flat(), dy = P.pos.y - this.pos.y; if (d > 30 && !G.bound) { this.aware = false; return; } this.look(dt); if (this.walled) { this.free(); this.follow(); continue; }
+      if (this.state !== 'near') this.set('near'); this.ps = { k: 'idle' }; this.face(dt, 7); const d = this.flat(), dy = P.pos.y - this.pos.y; if (d > 30 && !G.bound) { this.aware = false; return; } this.look(dt); if (this.kind === 'ninja' && this.cut && !this.walled && !(this.throwT > 0) && d < 15) { yield* this.throwStar(); continue; } if (this.walled || this.cut) { this.free(); this.follow(); continue; }
       // hears an iai being drawn, and usually has the sense to raise his guard
       const A = P.act; if (A && A.k === 'charge' && A !== this.readIai && d < 9 && this.T.guard) { this.readIai = A; if (!this.maimed && Math.random() < (this.T.poise ? 0.8 : 0.5)) { this.free(); yield* this.guard(1.3, true); continue; } }
       if (this.kind === 'ninja' && this.cool <= 0.4 && !(this.throwT > 0) && d > 4.4 && d < 15) { yield* this.throwStar(); continue; }
@@ -192,8 +195,13 @@ export class Foe {
   }
   die(h) {
     if (this.dead) return; if (this.phantom) { this.vanish(); return; } this.dead = this.remove = true; this.held = null; this.free(); if (this.tap) { this.tap.stop(0.1); this.tap = null; } const v = a_.copy(h.away || c_.set(0, 0, 0)).multiplyScalar(2.2 + Math.min(4, h.dmg) * 0.9).clone(); v.y = 1.6 + Math.max(0, h.dir.y) * 2.2; v.addScaledVector(h.dir, 1.4); v.add(b_.copy(this.vel).multiplyScalar(0.35)); if (h.kind === 'bled') v.multiplyScalar(0.3); this.fig.flip = 0; this.fig.flash(1, 1, 1, 0); const rag = this.fig.ragdoll(v, h.dmg >= 3 ? 1.5 : 0.9), soft = h.kind === 'spikes' || h.kind === 'bled' || (h.kind === 'thrust' && !h.exec) || h.kind === 'shot';
-    const off = Settings.gore && !soft && !this.noSever && (h.exec || h.dmg >= 2 || Math.random() < 0.7) ? rag.hew(h, h.exec || h.dmg >= 3 || h.kind === 'iai' || h.fin, h.kind) : null, whole = off === 'torso' || off === 'halves', mute = off === 'head' || off === 'skull'; h.off = off;
-    if (Settings.gore) { const d = h.dir.clone().addScaledVector(h.away, 0.3); FX.blood(h.p, off ? (whole ? 74 : 56) : 34, d, off ? 7.2 : 5.5); FX.gout(h.p, d, whole ? 1.7 : 1.25, 0.5); if (off) FX.gibs(h.p, whole ? 13 : mute ? 6 : 4, d.multiplyScalar(2.4), 3, whole ? 0.05 : 0.036); if (!off) { const q = rag.by.chest; if (q) rag.wound(q, a_.copy(h.p).applyMatrix4(m_.copy(q.W).invert()).multiplyScalar(0.8), h.kind === 'shot' ? c_.set(0, 0.2, -1) : c_.set(0, 0.5, -1), 0.6, 3.5); } if (this.flat() < 2.8) FX.lensBlood(whole ? 7 : off ? 5 : 2); }
+    const chop = Settings.gore && !soft && !this.noSever, off = chop ? rag.hew(h, h.exec || h.dmg >= 3 || h.kind === 'iai' || h.fin, h.kind) : null, whole = off === 'torso' || off === 'halves', mute = off === 'head' || off === 'skull'; h.off = off; const P = rag.p;
+    if (chop) { // and then the rest of him: how much goes depends on how hard it was
+      const wild = h.exec || h.rip, crawls = !mute && !wild && !this.boss && off !== 'halves' && P.neck && Math.random() < (off === 'torso' ? 0.5 : off === 'leg' ? 0.85 : 0.3), n = wild ? 4 + Math.floor(rand(0, 4)) : (h.dmg >= 3 || h.kind === 'iai' ? 1 + Math.floor(rand(0, 3)) : h.fin ? 1 + Math.floor(rand(0, 2)) : Math.random() < 0.55 ? 1 : 0) + (G.player.frenzyT > 0 ? 2 : 0);
+      const went = rag.dismember(crawls ? Math.max(1, n) : n, c_.copy(h.away).multiplyScalar(1.6).addScaledVector(h.dir, 2).clone(), crawls ? /^(head|ua|fa)/ : null); if (went.length) { this.hewn = went; FX.gibs(h.p, 3 * went.length, h.dir, 3.2, 0.034); if (went.includes('head')) FX.gibs(P.head.p, 5, null, 2.4, 0.03); if (went.length > 1) setTimeout(() => Sound.at(this.pos, 'sever', 0.7), 90); }
+      if (crawls && (off === 'torso' || went.some((k) => /^(th|sh)/.test(k)))) { rag.crawlT = rand(3.5, 7); rag.crawlD = new V3(h.away.x, 0, h.away.z); if (rag.crawlD.lengthSq() < 0.01) rag.crawlD.set(0, 0, -1); rag.crawlD.applyAxisAngle(b_.set(0, 1, 0), rand(-0.7, 0.7)).normalize(); }
+    } else if (Settings.gore && h.kind === 'thrust' && rag.by.chest) rag.gut(rag.by.chest, null, h.p, b_.copy(h.away).setY(0.1).clone(), v, 0.8); // run through: some of it follows the blade out
+    if (Settings.gore) { const d = h.dir.clone().addScaledVector(h.away, 0.3); FX.blood(h.p, off ? (whole ? 74 : 56) : 34, d, off ? 7.2 : 5.5); FX.gout(h.p, d, whole ? 1.7 : 1.25, 0.5); if (off) FX.gibs(h.p, whole ? 22 : mute ? 12 : 7, d.multiplyScalar(2.4), 3, whole ? 0.05 : 0.036, whole ? 'torso' : off === 'skull' ? 'head' : ''); if (!off) { const q = rag.by.chest; if (q) rag.wound(q, a_.copy(h.p).applyMatrix4(m_.copy(q.W).invert()).multiplyScalar(0.8), h.kind === 'shot' ? c_.set(0, 0.2, -1) : c_.set(0, 0.5, -1), 0.6, 3.5); } if (this.flat() < 2.8) FX.lensBlood(whole ? 7 : off ? 5 : 2); }
     rag.twitch = whole ? 3 : mute ? 1.5 : 2.2; Sound.at(this.pos, whole ? 'bisect' : off ? 'sever' : 'flesh', off ? 1 : 3); if (mute || (off === 'halves')) { Sound.hush(this); Sound.at(this.pos, 'gurgle', 0.75); } else this.voice(off ? (Math.random() < 0.6 ? 'agony' : 'scream') : h.kind === 'bled' ? 'gurgle' : Math.random() < 0.55 ? 'dying' : 'scream', { vol: off ? 1 : 0.85, delay: 0.04, rev: 0.12 }); if (this.T.barks !== false && !this.boss && !off) this.say(BARKS.die, 0.35);
     if (off && h.kind !== 'bled' && (whole || mute || h.exec)) terrify(this, h.exec ? 8.5 : 6.5);
     if (this.trail) { this.trail.dispose(); this.trail = null; } G.corpses.push({ fig: this.fig, rag, t: 0, s: this.s, who: this }); G.player.onKill(this, h);
@@ -222,7 +230,7 @@ export class Foe {
     }
     if (wr === Infinity) f.snapWeapon(); const w = this.wantFig || this.vel; const P = this.P; if (this.aware && P && !o.headYaw && !o.headPitch) { o.headYaw = angDiff(this.yaw, this.toP()); o.headPitch = clamp(Math.atan2(P.pos.y + 1.5 - this.pos.y - this.h * 0.9, Math.max(1, this.flat())), -0.6, 0.6); }
     f.update(dt, { vx: w.x, vz: w.z, wr: wr === Infinity ? 200 : wr, air: !this.body.grounded && !this.fly, ground: this.body.grounded && this.near ? this.groundFn : undefined, ...o });
-    const fl = this.flash > 0 ? 0.75 * Math.min(1, this.flash * 12) : 0, tk = this.tellK > 0 && this.state === 'wind' ? this.tellK : 0; if (fl) f.flash(1, 0.92, 0.85, fl); else if (this.execT > 0) f.flash(1, 0.12, 0.08, 0.22 + 0.16 * Math.sin(this.t * 16)); else if (tk && this.tellRed) f.flash(1, 0.1, 0.04, tk * 0.9); else if (this.glowF) this.glowF(f); else f.flash(1, 1, 1, 0);
+    const fl = this.flash > 0 ? 0.75 * Math.min(1, this.flash * 12) : 0, tk = this.tellK > 0 && this.state === 'wind' ? this.tellK : 0; if (fl) f.flash(1, 0.92, 0.85, fl); else if (this.execT > 0) f.flash(1, 0.12, 0.08, -0.7 - 0.3 * Math.sin(this.t * 16)); else if (tk && this.tellRed) f.flash(1, 0.1, 0.04, tk * 0.9); else if (this.glowF) this.glowF(f); else f.flash(1, 1, 1, 0);
     if (this.trail) { if (q.live) { f.blade(b_, c_); if (spear) b_.lerp(c_, 0.6); else b_.lerp(c_, 0.25); this.trail.push(b_, c_); } this.trail.update(dt); }
   }
   get near() { return this.flat() < 16; }
@@ -230,6 +238,7 @@ export class Foe {
 }
 
 // ---------- the archer keeps his distance ----------
+const ARROW = 27, CUE = 0.36;
 export class Archer extends Foe {
   constructor(x, z, yaw, o) { super('archer', x, z, yaw, o); this.cool = rand(0.8, 1.8); }
   *brain() {
@@ -237,14 +246,22 @@ export class Archer extends Foe {
     while (true) {
       const dt = yield, P = this.P; this.set('near'); this.ps = { k: 'idle' }; if (P.dead) { this.ps = { k: 'low' }; continue; } this.face(dt, 7); const d = this.flat(); if (d > 36) { this.aware = false; return; } this.look(dt); if (this.walled) { if (d < 26) this.follow(); continue; }
       if (d < 2 && this.cool < 1.2 && this.token()) { yield* this.attack(this.T.atks[0]); this.free(); this.cool = rand(0.5, 1); continue; }
-      if (d < 7) { if (!this.walk(this.pos.x - P.pos.x, this.pos.z - P.pos.z, this.speed * 0.85)) this.walk(-(P.pos.z - this.pos.z) * this.dir, (P.pos.x - this.pos.x) * this.dir, 2.4); if (d < 4.5) continue; } if (this.cool <= 0 && d < 27) { yield* this.shoot(); this.cool = rand(1.3, 2.3); }
+      if (d < 7) { if (!this.walk(this.pos.x - P.pos.x, this.pos.z - P.pos.z, this.speed * 0.85)) this.walk(-(P.pos.z - this.pos.z) * this.dir, (P.pos.x - this.pos.x) * this.dir, 2.4); if (d < 4.5) continue; } if (this.cool <= 0 && d < 27 && G.time >= (G.bowT || 0)) { yield* this.shoot(); this.cool = rand(1.3, 2.3); }
     }
   }
+  // Every arrow keeps the promise the blades make: the glint comes 0.36 s before it lands. From close by that is on the bow, from afar on the arrow itself.
+  // Bows take turns, and nobody looses into the moment a blade is falling.
   *shoot() {
-    this.set('wind'); this.atk = { unblock: false, ranged: true }; Sound.at(this.pos, 'bow'); let t = 0, told = false; const T = 0.95; const n = this.fig;
-    while (t < T) { const dt = yield; t += dt; this.face(dt, 10); this.ps = { k: 'draw', u: clamp(t / (T * 0.7), 0, 1) }; if (!told && t > T - 0.34) { told = true; this.tell(false); } } void n;
-    for (let i = 0; i < this.volley; i++) { const p = this.fig.world('haR', new V3()).add(this.fwd(0.35)), q = this.P.centre(new V3()); q.y += 0.1; const v = aimBallistic(p, q, 27, 6, i ? 0.7 : 0.15); G.shots.push(new Shot('arrow', p, v, { src: this })); Sound.at(this.pos, 'loose'); this.set('strike'); let u = 0; while (u < 0.24) { const dt = yield; u += dt; this.face(dt, 8); this.ps = { k: 'draw', u: u < 0.06 ? 0 : i + 1 < this.volley ? clamp((u - 0.06) / 0.16, 0, 1) : 0 }; } }
-    this.set('rec'); yield* this.wait(0.25);
+    for (let i = 0; i < this.volley; i++) {
+      const T = i ? 0.55 : 0.95, atk = this.atk = { unblock: false, ranged: true }; this.set('wind'); Sound.at(this.pos, 'bow'); let t = 0, told = false, held = 0, close = false; G.bowT = G.time + T + 0.35;
+      while (t < T) {
+        const dt = yield; t += dt; this.face(dt, 10); this.ps = { k: 'draw', u: clamp(t / (T * 0.7), 0, 1) }; if (told) continue; const early = CUE - (this.pos.distanceTo(this.P.pos) - 1) / ARROW; if (t < T - Math.max(0.02, early)) continue;
+        if (held < 0.9 && G.foes.some((f) => f !== this && !f.dead && f.atk !== atk && (f.state === 'strike' || f.state === 'wind') && f.atk && !f.atk.ranged && f.flat() < 5)) { held += dt; t -= dt; G.bowT += dt; continue; }
+        told = true; if (early > 0) { close = true; this.tell(false); }
+      }
+      const p = this.fig.world('haR', new V3()).add(this.fwd(0.35)), q = this.P.centre(new V3()); q.y += 0.1; G.shots.push(new Shot('arrow', p, aimBallistic(p, q, ARROW, 6, i ? 0.7 : 0.15), { src: this, cue: close ? 0 : CUE })); Sound.at(this.pos, 'loose'); this.set('strike'); this.ps = { k: 'draw', u: 0 }; yield* this.wait(0.06);
+    }
+    this.set('rec'); yield* this.wait(0.45);
   }
 }
 export function makeEnemy(type, x, z, yaw, o = {}) { return type === 'archer' ? new Archer(x, z, yaw, o) : new Foe(type, x, z, yaw, o); }
@@ -263,10 +280,15 @@ export function kickRemains(P) {
 // Cutting at a body that is already down takes pieces off it.
 export function hackRemains(P, A) {
   let best = null, bd = 0.62; for (const c of G.corpses) { if (c.out) continue; for (const L of [1.1, 1.7, 2.2]) { _k.copy(P.eye).addScaledVector(P.look, L); const o = c.rag.nearest(_k); if (o.q && o.d < bd) { bd = o.d; best = { c, q: o.q }; } } } if (!best || !Settings.gore) return false; const { c, q } = best, R = c.rag, p = q.a.p.clone(), cs = Math.cos(A.rho), dir = new V3(Math.cos(P.yaw) * cs, Math.sin(A.rho), -Math.sin(P.yaw) * cs), n = dir.clone().cross(P.look).normalize(); let r = null;
-  if (q.n === 'head' && !q.lump) r = R.behead(n); else if (q.a && q.b && !q.c && !q.lopped) r = R.lop(q.n.startsWith('ft') ? 'sh' + q.n[2] : q.n, rand(0.3, 0.7), n); else if (!R.halved && (q.n === 'chest' || q.n === 'hips') && Math.random() < 0.6) { const o = R.p.hip.p.clone().lerp(R.p.neck.p, rand(0.3, 0.7)), y = R.p.neck.p.clone().sub(R.p.hip.p).normalize(), s = R.slice(o, y.lerp(n, 0.25).normalize()); r = s && s.up; }
-  if (r) { R.push(r, dir.multiplyScalar(2).add(_v.set(0, 2.4, 0))); Sound.at(p, 'sever', 0.9); FX.gibs(p, 3, null, 2.6, 0.034); } else { q.a.v.y += 1.2; R.still = 0; Sound.at(p, 'flesh', 2); } FX.blood(p, r ? 40 : 20, _v.set(0, 1, 0).addScaledVector(P.look, -0.5).clone(), 4.2); return true;
+  const small = q.n !== 'chest' && q.n !== 'hips'; R.crawlT = 0; if (small && (q.lump || q.lopped)) { R.burst(q); Sound.at(p, 'sever', 0.8); Sound.at(p, 'splat', 1); return true; }
+  if (q.n === 'head' && !q.lump) r = R.behead(n); else if (q.a && q.b && !q.c && !q.lopped) r = R.lop(q.n.startsWith('ft') ? 'sh' + q.n[2] : q.n, rand(0.3, 0.7), n); else if (!R.halved && (q.n === 'chest' || q.n === 'hips')) { const o = R.p.hip.p.clone().lerp(R.p.neck.p, rand(0.3, 0.7)), y = R.p.neck.p.clone().sub(R.p.hip.p).normalize(), s = R.slice(o, y.lerp(n, 0.25).normalize()); r = s && s.up; }
+  if (r) { R.push(r, dir.multiplyScalar(2).add(_v.set(0, 2.4, 0))); Sound.at(p, 'sever', 0.9); FX.gibs(p, 7, null, 2.8, 0.036, R.halved && !small ? 'torso' : ''); } else if (!small && R.dismember(1, dir).length) { Sound.at(p, 'sever', 0.9); FX.gibs(p, 6, null, 2.8, 0.036); } else { q.a.v.y += 1.2; R.still = 0; Sound.at(p, 'flesh', 2); } FX.blood(p, r ? 40 : 20, _v.set(0, 1, 0).addScaledVector(P.look, -0.5).clone(), 4.2); return true;
 }
 const _k = new V3(), _v = new V3();
+// The iai goes through the dead as well as the living
+export function mowRemains(a, b) {
+  if (!Settings.gore) return 0; let n = 0; const d = _v.subVectors(b, a).clone().setY(0), L = d.length() || 1; d.divideScalar(L); for (const c of G.corpses) { if (c.t < 0.35 || c.out || c.limb) continue; const h = c.rag.p.hip || c.rag.p.neck; if (!h) continue; _k.subVectors(h.p, a); const u = _k.x * d.x + _k.z * d.z; if (u < -0.3 || u > L + 0.5 || Math.abs(_k.x * d.z - _k.z * d.x) > 1 || Math.abs(_k.y) > 2.2) continue; c.rag.crawlT = 0; if (c.rag.dismember(3, d.clone().multiplyScalar(3)).length) { n++; Sound.at(h.p, 'sever', 0.8); FX.blood(h.p, 44, d.clone().setY(0.6), 6); FX.gibs(h.p, 8, d, 3, 0.036); } } return n;
+}
 export function updateCorpses(dt) {
   const P = G.player; for (const c of G.corpses) {
     const R = c.rag; c.t += dt; R.update(dt, G.world); R.bleed(dt);
@@ -276,5 +298,5 @@ export function updateCorpses(dt) {
     if (P && !P.dead && c.t > 0.6 && (P.vel.x || P.vel.z)) for (const q of R.pieces) if (q.a && (q.lump || c.limb)) { const dx = q.a.p.x - P.pos.x, dz = q.a.p.z - P.pos.z; if (dx * dx + dz * dz < 0.13 && Math.abs(q.a.p.y - P.pos.y) < 0.6) { q.a.v.x += P.vel.x * 0.35; q.a.v.z += P.vel.z * 0.35; q.a.v.y += 0.4; R.still = 0; } }
     if (c.t > 32 || c.out) { c.fade = (c.fade || 0) + dt * 0.7; c.fig.mat.u.uFade.value = c.fade; R.fade(c.fade); if (c.fig.sway) c.fig.sway(dt, G.world, Math.min(1, c.fade)); if (c.fade >= 1) { c.gone = true; c.fig.dispose(); } }
   }
-  for (const [lim, sel] of [[9, (c) => !c.limb], [6, (c) => c.limb]]) { const l = G.corpses.filter((c) => !c.out && !c.keep && sel(c)); for (let i = 0; i < l.length - lim; i++) l[i].out = true; } if (G.corpses.some((c) => c.gone)) G.corpses = G.corpses.filter((c) => !c.gone);
+  for (const [lim, sel] of [[11, (c) => !c.limb], [9, (c) => c.limb]]) { const l = G.corpses.filter((c) => !c.out && !c.keep && sel(c)); for (let i = 0; i < l.length - lim; i++) l[i].out = true; } if (G.corpses.some((c) => c.gone)) G.corpses = G.corpses.filter((c) => !c.gone);
 }

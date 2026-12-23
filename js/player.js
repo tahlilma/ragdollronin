@@ -3,11 +3,11 @@ import * as THREE from 'three';
 import { TAU, clamp, lerp, rand, smooth, damp, angDiff, easeOut, easeOut3, easeInOut, yawOf, Spring, Settings, Input } from './util.js';
 import { Gfx, U, uber } from './gfx.js';
 import { GB, katana } from './geo.js';
-import { Figure, STYLES, basisQ, seg, ik } from './figure.js';
+import { Figure, STYLES, basisQ, seg, ik, guard } from './figure.js';
 import { FX, Trail } from './fx.js';
 import { Sound } from './audio.js';
 import { G } from './state.js';
-import { kickRemains, hackRemains } from './enemies.js';
+import { kickRemains, hackRemains, mowRemains } from './enemies.js';
 
 const V3 = THREE.Vector3, Qt = THREE.Quaternion, PI = Math.PI;
 const SPEED = 6.6, JUMP = 7.4, EYE = 1.62;
@@ -35,15 +35,16 @@ function handGeo(e, fem) { // a gloved fist closed round the grip; the grip runs
   });
 }
 function armGeo(e, fem) { // forearm, hanging down -Y from the elbow: armoured sleeve and cloth
-  if (fem) return vmGeo('armF' + e, (b) => { // the sleeves are tied back: a bare arm and a laced guard
+  if (fem) return vmGeo('armF' + e, (b) => { // the sleeves are tied back: a bare arm and a bracer
     b.mat('#dcae8a', 0.52).lathe([[0.03, -0.33], [0.036, -0.27], [0.045, -0.16], [0.054, -0.07], [0.053, 0.0], [0.05, 0.05]], 0, 0, 0, 1, 1.08, 0, 0, 0, 24);
-    b.mat('#2a3042', 0.8).lathe([[0.0, -0.349], [0.031, -0.348], [0.036, -0.342], [0.042, -0.27], [0.05, -0.155], [0.049, -0.15]], 0, 0, 0, 1, 1.08, 0, 0, 0, 24).mat('#2a2f3e', 0.34, 0.7); for (let i = 0; i < 5; i++) { const a = -1 + i * 0.5; b.box(0.02, 0.15, 0.007, Math.sin(a) * 0.047, -0.238, -Math.cos(a) * 0.05, 0.06, -a, 0, 0.003); }
-    b.mat('#c3262f', 0.8).tor(0.051, 0.005, TAU, 0, -0.158, 0, PI / 2, 0, 0, 1, 1.08).tor(0.0405, 0.005, TAU, 0, -0.318, 0, PI / 2, 0, 0, 1, 1.08).mat('#d9a843', 0.3, 1).sph(0.0065, 0, -0.158, -0.058, 1, 1, 1, 0, 0, 0, 8);
+    b.mat('#2a3042', 0.8).lathe([[0.0, -0.349], [0.031, -0.348], [0.036, -0.342], [0.042, -0.27], [0.05, -0.155], [0.049, -0.15]], 0, 0, 0, 1, 1.08, 0, 0, 0, 24); guard(b, '#2a2f3e', '#d9a843', { y0: -0.165, y1: -0.336, r0: 0.0525, r1: 0.041, arc: 2, peak: 0.04, flare: 0.007, keel: 0.005, rim: 0.0026 }); // the same bracer that everybody else sees
+    b.mat('#c3262f', 0.8).tor(0.0545, 0.004, TAU, 0, -0.205, 0, PI / 2, 0, 0, 1, 1.08).tor(0.0465, 0.004, TAU, 0, -0.298, 0, PI / 2, 0, 0, 1, 1.08).mat('#d9a843', 0.3, 1).sph(0.0065, 0, -0.205, -0.064, 1, 1, 1, 0, 0, 0, 8);
   });
   return vmGeo('arm' + e, (b) => {
     b.mat('#d6cfbd', 0.92).lathe([[0.034, -0.33], [0.045, -0.29], [0.052, -0.18], [0.06, -0.06], [0.07, 0.04]], 0, 0, 0).lathe([[0.084, -0.17], [0.079, -0.07], [0.074, 0.06]], 0, 0, 0.008, 0.9, 1.15).lathe([[0.068, 0.03], [0.074, -0.07], [0.08, -0.168]], 0, 0, 0.008, 0.9, 1.15);
-    b.mat('#2a2f3e', 0.34, 0.7); for (let i = 0; i < 6; i++) { const a = -1.15 + i * 0.46; b.box(0.021, 0.15, 0.007, Math.sin(a) * 0.05, -0.252, -Math.cos(a) * 0.05, 0.06, -a, 0, 0.003); }
-    b.mat('#c3262f', 0.8).tor(0.05, 0.0055, TAU, 0, -0.19, 0, PI / 2).tor(0.0425, 0.0055, TAU, 0, -0.305, 0, PI / 2).mat('#d9a843', 0.3, 1).sph(0.007, 0, -0.19, -0.055, 1, 1, 1, 0, 0, 0, 8);
+    b.mat('#2a3042', 0.8).lathe([[0.0, -0.349], [0.036, -0.348], [0.0415, -0.341], [0.0475, -0.27], [0.054, -0.19], [0.05, -0.185]], 0, 0, 0, 1, 1.06, 0, 0, 0, 24); // the wrapped wrist that fills it
+    guard(b, '#2a2f3e', '#d9a843', { y0: -0.185, y1: -0.336, r0: 0.0565, r1: 0.0435, arc: 2.4, fit: true, peak: 0.03, flare: 0.006, keel: 0.005, rim: 0.0028 });
+    b.mat('#c3262f', 0.8).tor(0.0575, 0.0045, TAU, 0, -0.218, 0, PI / 2, 0, 0, 1, 1.06).tor(0.0495, 0.0045, TAU, 0, -0.3, 0, PI / 2, 0, 0, 1, 1.06).mat('#d9a843', 0.3, 1).sph(0.007, 0, -0.218, -0.067, 1, 1, 1, 0, 0, 0, 8);
   });
 }
 /* Seen from your own eyes a cut that turns about your eyes is just a dot, so the pivot sits beside the plane of
@@ -170,7 +171,7 @@ export class Player {
       else if (this.air2) { v.y = JUMP * 0.94; this.air2 = false; this.jumpB = 0; Sound.djump(); if (mx || mz) { const s = Math.hypot(v.x, v.z); v.x = lerp(v.x, wx * Math.max(s, SPEED * 0.8), 0.7); v.z = lerp(v.z, wz * Math.max(s, SPEED * 0.8), 0.7); } FX.ring(a_.set(P.x, P.y + 0.1, P.z), 0.2, 1.1, '#cfe8ff', 0.3, { k: 0.6 }); this.cd.kick(0.7); }
     }
     if (this.dashT > 0) { this.dashT -= dt; const s = 17.5; v.x = this.dashDir.x * s; v.z = this.dashDir.z * s; if (v.y < 0) v.y = 0; if (this.dashT <= 0) { v.x *= 0.44; v.z *= 0.44; } }
-    else if (A && A.k === 'iai') { v.x = A.d.x * A.v; v.z = A.d.z * A.v; v.y = Math.max(0, A.d.y * A.v); }
+    else if (A && A.k === 'iai' && !A.over) { /* once it is over it must not push again, or you sail on at full speed */ v.x = A.d.x * A.v; v.z = A.d.z * A.v; v.y = clamp((A.top - P.y) / dt, 0, A.d.y * A.v); }
     else {
       let sp = SPEED * this.m.speed * (this.frenzyT > 0 ? 1.08 : 1) * (mz < 0 ? 0.82 : 1); if (this.blocking) sp *= 0.52; if (this.skew) sp *= 0.6; if (A && A.k === 'thrust') sp *= 0.45; if (A && A.k === 'charge') sp *= 0.36; else if (A && A.k === 'slash') sp *= 0.8; else if (A && A.k === 'rec') sp *= 0.35; if (this.stun > 0) sp *= 0.25; if (this.down > 0) sp = 0; if (this.winded > 0) sp *= 0.75; const Z = this.zone = w.zones.length ? w.zoneAt(P) : ''; if (Z === 'wade' && b.grounded) sp *= 0.7;
       const on = mx || mz ? 1 : 0, acc = b.grounded ? (this.knock > 0 ? 2.5 : on ? 13 : 15) : on ? 3.6 : 0.5; const k = damp(Z === 'slick' && b.grounded ? (on ? 1.9 : 0.7) : acc, dt); v.x += (wx * sp * on - v.x) * k; v.z += (wz * sp * on - v.z) * k;
@@ -179,7 +180,7 @@ export class Player {
     if (G.wind && !this.plant && this.dashT <= 0) { v.x += G.wind.x * dt; v.z += G.wind.z * dt; }
     if (G.bound) b.bound = G.bound; else b.bound = null;
     if (!b.grounded && b.wall > 0 && mz > 0 && v.y < 2.5 && v.y > -13 && this.dashT <= 0 && this.stun <= 0 && this.down <= 0 && this.knock <= 0 && !(A && A.k === 'iai') && this.tryMantle()) return;
-    const vy0 = v.y; w.move(b, dt, A && A.k === 'iai' ? { grav: 0 } : undefined);
+    const vy0 = v.y; w.move(b, dt, A && A.k === 'iai' && !A.over ? { grav: 0 } : undefined);
     // keep to the road: the hills are scenery
     const ed = w.edge(P.x, P.z); if (ed > 5.5 && b.grounded) { const e = 0.8, gx = w.edge(P.x + e, P.z) - w.edge(P.x - e, P.z), gz = w.edge(P.x, P.z + e) - w.edge(P.x, P.z - e), g = Math.hypot(gx, gz) || 1; P.x -= (gx / g) * (ed - 5.5) * damp(8, dt); P.z -= (gz / g) * (ed - 5.5) * damp(8, dt); }
     if (b.landV) { const h = -b.landV; b.landV = 0; if (h > 3) { Sound.land(); Sound.step(this.floor()); this.cd.kick(-Math.min(3.4, h * 0.17)); this.vm.sy.kick(-Math.min(6, h * 0.5)); if (h > 9) FX.dust(P, 6); } } void vy0;
@@ -303,9 +304,9 @@ export class Player {
     if (r === 'hit' || r === 'kill') { A.wet = true; this.bloody(r === 'kill' ? 0.3 : 0.12 + dmg * 0.03); const k = dmg >= 3 || r === 'kill' ? 1.7 : A.fin ? 1.3 : 1; G.stop(r === 'kill' ? 0.095 : dmg >= 3 ? 0.085 : A.fin ? 0.062 : 0.042); G.shake(0.12 * k); this.cy.kick(-cs * 0.35 * k); this.cr.kick(-cs * 0.7 * k); this.cp.kick(sn * 0.5 * k); this.fv.kick(-0.5 * k); Gfx.look.chroma = Math.max(Gfx.look.chroma, 0.006 * k); this.vm.pos.kick(0.8 * k); }
   }
   iai(A) {
-    const c = A.c; this.spend(IAI_COST + this.m.iaiKi); this.iaiCD = 1.4; this.holdT = 0; this.combat = 4; this.updateLook(); const d = this.look.clone(); d.y = clamp(d.y, this.body.grounded ? 0 : -0.35, 0.42); let dist = lerp(5.5, 9.5, c);
-    const t = this.target(dist + 1, 0.3); if (t) { d.set(t.pos.x - this.pos.x, d.y * 6, t.pos.z - this.pos.z); const l = Math.hypot(d.x, d.z) || 1; d.divideScalar(l); if (G.mode !== 'pvp') this.yaw += angDiff(this.yaw, yawOf(d.x, d.z)) * 0.8; dist = Math.min(dist, l + 2.1); d.y = clamp(d.y, -0.2, 0.35); } d.normalize();
-    this.act = { k: 'iai', t: 0, c, d, v: 62, dur: dist / 62, hit: new Set(), dmg: c >= 1 ? 4 : c >= 0.6 ? 3 : 2, from: this.eye.clone(), n: 0 }; this.dashI = Math.max(this.dashI, dist / 62 + 0.04); G.world.slit(this.eye, this.eye.clone().addScaledVector(d, dist + 0.6)); Sound.iai(0.6 + c * 0.6); Sound.effort(1.2); this.fv.kick(4.5); G.shake(0.3); Gfx.look.radial = 0.12; Gfx.look.chroma = 0.012; this.vm.pos.kick(-3);
+    const c = A.c; this.spend(IAI_COST + this.m.iaiKi); this.iaiCD = 1.4; this.holdT = 0; this.combat = 4; this.updateLook(); const d = this.fwd.clone(); let dist = lerp(5.5, 9.5, c), top = this.pos.y; // it runs flat: aimed at the sky it was a free ride to where nobody could follow
+    const t = this.target(dist + 1, 0.3); if (t) { d.set(t.pos.x - this.pos.x, 0, t.pos.z - this.pos.z); const l = Math.hypot(d.x, d.z) || 1; d.divideScalar(l); if (G.mode !== 'pvp') this.yaw += angDiff(this.yaw, yawOf(d.x, d.z)) * 0.8; dist = Math.min(dist, l + 2.1); top = Math.max(top, t.pos.y); d.y = clamp((top - this.pos.y) / l, 0, 0.42); } d.normalize(); // up only to a foe who stands higher, and no further than their feet
+    this.act = { k: 'iai', t: 0, c, d, top, v: 62, dur: dist / 62, hit: new Set(), dmg: c >= 1 ? 4 : c >= 0.6 ? 3 : 2, from: this.eye.clone(), n: 0 }; this.dashI = Math.max(this.dashI, dist / 62 + 0.04); G.world.slit(this.eye, this.eye.clone().addScaledVector(d, dist + 0.6)); Sound.iai(0.6 + c * 0.6); Sound.effort(1.2); this.fv.kick(4.5); G.shake(0.3); Gfx.look.radial = 0.12; Gfx.look.chroma = 0.012; this.vm.pos.kick(-3);
   }
   iaiStep(A) {
     if (A.t < A.dur + 0.03 && !A.over) {
@@ -313,7 +314,7 @@ export class Player {
         const r = f.takeCut({ dmg, kind: 'iai', dir: new V3(Math.cos(this.yaw), 0.12, -Math.sin(this.yaw)), p: new V3(f.pos.x - (dx / l) * f.r * 0.6, y, f.pos.z - (dz / l) * f.r * 0.6), rho: 0.12, crit: dmg >= 3, from: this, away: A.d.clone() }); if (r === 'hit' || r === 'kill') { A.landed = true; this.bloody(0.3); G.stop(0.07); G.shake(0.35); } } }
       for (const s of G.shots) if (s.cuttable && s.team !== 1 && s.pos.distanceTo(this.eye) < 2.2) s.onCut(this);
     }
-    if (!A.over && (A.t >= A.dur || this.body.hitWall)) { A.over = true; G.world.strike(this, 1.9, 'iai'); A.end = A.t; this.vel.multiplyScalar(0.08); const to = this.eye.clone(); if (to.distanceTo(A.from) > 1) FX.streak(A.from.clone().add(a_.set(0, -0.25, 0)), to.add(a_.set(0, -0.25, 0)), 0.09, A.landed ? '#ffd9c0' : '#d8f0ff', 0.4, 7); if (A.landed && A.c >= 0.6) G.slowmo(0.3, 0.32); if (!A.landed) { FX.text(null, 'OPEN', '#ffb0a0', 16, { y: 0.14 }); } }
+    if (!A.over && (A.t >= A.dur || this.body.hitWall)) { A.over = true; G.world.strike(this, 1.9, 'iai'); A.end = A.t; this.vel.multiplyScalar(0.08); const to = this.eye.clone(); if (mowRemains(A.from, to)) this.bloody(0.3); if (to.distanceTo(A.from) > 1) FX.streak(A.from.clone().add(a_.set(0, -0.25, 0)), to.add(a_.set(0, -0.25, 0)), 0.09, A.landed ? '#ffd9c0' : '#d8f0ff', 0.4, 7); if (A.landed && A.c >= 0.6) G.slowmo(0.3, 0.32); if (!A.landed) { FX.text(null, 'OPEN', '#ffb0a0', 16, { y: 0.14 }); } }
     if (A.over && A.t > A.end + 0.1) this.act = { k: 'rec', t: 0, d: A.landed ? 0.2 : 0.75 };
   }
   kick() { if (this.kickCD > 0 || this.stun > 0 || this.down > 0 || this.plant || (this.act && !(this.act.k === 'slash' && this.act.t > 0.2) && this.act.k !== 'charge')) return; this.act = { k: 'kick', t: 0 }; this.kickCD = 0.75; this.combat = 4; this.spend(6); Sound.swing(); const t = this.target(3.2, 0.6); if (t) { const dx = t.pos.x - this.pos.x, dz = t.pos.z - this.pos.z, d = Math.hypot(dx, dz) || 1; if (d - t.r > 1.1) { this.vel.x = (dx / d) * 7; this.vel.z = (dz / d) * 7; } } }
@@ -377,7 +378,7 @@ export class Player {
   die(s = {}) {
     if (this.dead) return; if (this.skew) this.slideOff(false); this.left = { hp: this.hp, cracks: this.cracks, broken: this.broken }; this.dead = true; this.deadT = 0; this.hp = 0; this.act = null; this.plant = null; this.frenzyT = 0; G.lastHitBy = s.name || G.lastHitBy; this.cause = s.cause || 'blade'; Sound.pdeath(); G.slowmo(0.28, 0.9); this.vm.root.visible = false;
     this.fig.mat.colorWrite = true; this.fig.mat.depthWrite = true; this.fig.showStrands(true); const v = this.vel.clone().multiplyScalar(0.7); if (s.x !== undefined && this.cause !== 'fall') { const dx = this.pos.x - s.x, dz = this.pos.z - s.z, d = Math.hypot(dx, dz) || 1; v.x += (dx / d) * 4.5; v.z += (dz / d) * 4.5; v.y = Math.max(v.y, 3.4); }
-    this.updateBody(0.016); this.rag = this.fig.ragdoll(v, 1.4); if (this.cause === 'blade' && ((s.dmg || 1) >= 2 || Math.random() < 0.35) && Settings.gore) { this.severed = ['head', 'armR', 'armL', 'waist'][Math.floor(Math.random() * 4)]; this.rag.sever(this.severed, new V3(v.x * 0.5 + rand(-2, 2), rand(3, 5.5), v.z * 0.5 + rand(-2, 2))); a_.set(this.pos.x, this.pos.y + 1.3, this.pos.z); FX.blood(a_.clone(), 80, v.clone().normalize(), 7); FX.gibs(a_, 7, v.clone().multiplyScalar(0.4), 3, 0.04); Sound.sever(1); } else if (this.cause === 'blade') { const q = this.rag.by.chest; if (q) this.rag.wound(q, a_.set(0.04, 0.26, -0.1), b_.set(0, 0.5, -1), 1, 5); } this.rag.twitch = this.severed === 'head' ? 1.4 : 2.4;
+    this.updateBody(0.016); this.rag = this.fig.ragdoll(v, 1.4); if (this.cause === 'blade' && ((s.dmg || 1) >= 2 || Math.random() < 0.35) && Settings.gore) { this.severed = ['head', 'armR', 'armL', 'waist'][Math.floor(Math.random() * 4)]; this.rag.sever(this.severed, new V3(v.x * 0.5 + rand(-2, 2), rand(3, 5.5), v.z * 0.5 + rand(-2, 2))); this.rag.dismember(Math.floor(rand(1, 4)), v); a_.set(this.pos.x, this.pos.y + 1.3, this.pos.z); FX.blood(a_.clone(), 80, v.clone().normalize(), 7); FX.gibs(a_, 14, v.clone().multiplyScalar(0.4), 3, 0.04); Sound.sever(1); } else if (this.cause === 'blade') { const q = this.rag.by.chest; if (q) this.rag.wound(q, a_.set(0.04, 0.26, -0.1), b_.set(0, 0.5, -1), 1, 5); } this.rag.twitch = this.severed === 'head' ? 1.4 : 2.4;
     G.onPlayerDeath(s);
   }
 

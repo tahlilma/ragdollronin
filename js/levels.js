@@ -88,7 +88,7 @@ export const STAGES = [
       b.go(13, { turn: 10, w: 4 }).spikes(8, -3.2, 2.4, 3).spikes(8, 3.2, 2.4, 3).foe('samurai', 8, 0, { hp: 3 }).sign(2, 'A kick shoves hard. Spikes, fires and cliffs do the rest.');
       b.go(5).ledge(1.3).go(4).ledge(1.3).sign(1, 'Too high? Jump at a wall and hold E to drive your blade into it. SPACE vaults you over.').go(8, { turn: -16, rise: 0.6 }).foe('archer', 7, 2);
       b.go(5, { L: -1, R: -1, w: 3.4 }).gap(8, [[4, 0.6, 1.4, -0.2]]).go(16, { L: 1, R: 1, w: 5, turn: -14 }).foe('samurai', 9, -1.5).foe('samurai', 12, 1.8).sign(2, 'HOLD left click to sheathe and charge an IAI. Release to cut straight through them. Costly, slow, lethal.');
-      b.go(16, { turn: 12, w: 4.5 }).shrine(7).lantern(3, -3.6).lantern(12, -3.6).sign(3, 'Shrines heal you once. Dying anywhere restarts the WHOLE chapter.').sign(13, 'Kills and perfect parries fill BLOODLUST. When it is full, Q starts a FRENZY: you hit harder, and so does everything that hits you.');
+      b.go(16, { turn: 12, w: 4.5 }).shrine(7).lantern(3, -3.6).lantern(12, -3.6).sign(3, 'Shrines heal you once. Dying restarts the WHOLE chapter, unless you killed everyone in it: then the last shrine before a boss remembers you.').sign(13, 'Kills and perfect parries fill BLOODLUST. When it is full, Q starts a FRENZY: you hit harder, and so does everything that hits you.');
       b.go(4).ambush(12, [[['samurai', { hp: 3 }], ['samurai', { hp: 3 }]], [['archer'], ['samurai'], ['samurai', { hp: 3 }]]]).ring('hut', 3, 17, { a: 0.6 });
       b.go(20, { turn: -10 }).lanterns(5).lanterns(12).gate(16).go(14);
     },
@@ -314,12 +314,34 @@ export const ENDING = [
 ];
 
 // Duel arenas. Falling off is instant death, and counts for whoever hit you last.
+// The order is what the relay knows them by, so new ones go at the end. duel: broken ground, where foes in the endless Field must find their way (Field.spot, Foe.look).
+// Nothing here may move or break on its own: every player runs their own copy of the world.
 export const PVP_MAPS = [
-  { name: 'Moonlit Courtyard', kanji: '月庭', theme: 'ruins', build(b) { b.go(4, { w: 5 }); b.circle(17); b.ring('column', 10, 14.5, { t: 5 }, (i) => ({ broken: i % 2 === 1, t: i % 2 ? 2 : 5 })).ring('column', 4, 6.5, { t: 5, a: 0.78 }).ring('stoneLantern', 4, 11.5, { a: 0.1 }).spawnRing(8, 10); } },
-  { name: 'Ember Bridge', kanji: '炎橋', theme: 'ember', build(b) { b.go(4, { w: 5 }); b.circle(16, { side: -1 }); b.ring('fire', 5, 12.5).ring('rockbig', 4, 6.5, { s: 1.3, a: 0.4 }).spawnRing(8, 9.5); } },
-  { name: 'Crow Summit', kanji: '烏頂', theme: 'peaks', build(b) { b.go(4, { w: 5 }); b.circle(15, { side: -1 }); b.ring('banner', 6, 12.6).ring('rockbig', 3, 5.5, { s: 1.4 }).spawnRing(8, 8.5); } },
-  { name: 'Fox Shrine Grounds', kanji: '狐境', theme: 'shrine', build(b) { b.go(4, { w: 5 }); b.circle(17); b.ring('torii', 4, 11, { s: 1.2 }).ring('stoneLantern', 8, 15).ring('foxStatue', 4, 6, { a: 0.78 }).spawnRing(8, 9); } },
-  { name: 'Castle Rooftops', kanji: '城屋', theme: 'castle', build(b) { b.go(4, { w: 5 }); b.circle(16, { side: -1 }); b.ring('banner', 8, 14).ring('fire', 4, 7, { a: 0.5 }).item('keep', 52, 0, { w: 15, d: 11, tiers: 4 }).spawnRing(8, 10); } },
+  { name: 'Moonlit Courtyard', pic: 'courtyard', what: 'Columns to circle, walls all round', kanji: '月庭', theme: 'ruins', build(b) { b.go(4, { w: 5 }); b.circle(17); b.ring('column', 10, 14.5, { t: 5 }, (i) => ({ broken: i % 2 === 1, t: i % 2 ? 2 : 5 })).ring('column', 4, 6.5, { t: 5, a: 0.78 }).ring('stoneLantern', 4, 11.5, { a: 0.1 }).spawnRing(8, 10); } },
+  { name: 'Ember Bridge', pic: 'ember', what: 'Lava below every edge', kanji: '炎橋', theme: 'ember', build(b) { b.go(4, { w: 5 }); b.circle(16, { side: -1 }); b.ring('fire', 5, 12.5).ring('rockbig', 4, 6.5, { s: 1.3, a: 0.4 }).spawnRing(8, 9.5); } },
+  { name: 'Crow Summit', pic: 'summit', what: 'Small and high, with a long way down', kanji: '烏頂', theme: 'peaks', build(b) { b.go(4, { w: 5 }); b.circle(15, { side: -1 }); b.ring('banner', 6, 12.6).ring('rockbig', 3, 5.5, { s: 1.4 }).spawnRing(8, 8.5); } },
+  { name: 'Fox Shrine Grounds', pic: 'shrine', what: 'Wide open, gates to dodge through', kanji: '狐境', theme: 'shrine', build(b) { b.go(4, { w: 5 }); b.circle(17); b.ring('torii', 4, 11, { s: 1.2 }).ring('stoneLantern', 8, 15).ring('foxStatue', 4, 6, { a: 0.78 }).spawnRing(8, 9); } },
+  { name: 'Castle Rooftops', pic: 'rooftops', what: 'Fire bowls, and a fall on every side', kanji: '城屋', theme: 'castle', build(b) { b.go(4, { w: 5 }); b.circle(16, { side: -1 }); b.ring('banner', 8, 14).ring('fire', 4, 7, { a: 0.5 }).item('keep', 52, 0, { w: 15, d: 11, tiers: 4 }).spawnRing(8, 10); } },
+  { name: 'Burned Village', kanji: '焼跡', pic: 'village', what: 'Houses to stalk and hide behind', theme: 'road', duel: true, build(b) { // street fighting: no edges, and hardly a clear line anywhere
+    b.go(4, { w: 5 }); b.circle(20); b.item('hut', 11, -8.5, { ry: 0.35 }).item('hut', 12.5, 8.5, { ry: -0.5 }).item('hut', 28, -7.5, { ry: 2.7 }).item('hut', 29, 8, { ry: 3.6 }).item('cart', 20, 0.4, { ry: 0.7 }).item('cart', 21.2, -12, { ry: 2 }).item('cart', 19, 12.5, { ry: 0.3 });
+    b.item('barrel', 21.4, 1.8).item('barrel', 18.6, -1.2).item('bales', 14, 0.6, { ry: 0.4 }).item('bales', 26.4, -0.4, { ry: 1.8 }).item('crate', 17, 6.6).item('crate', 23.4, -6.2, { ry: 0.6 }).item('brokenPost', 7, 2.6).item('brokenPost', 33, -2.4).item('fire', 20, -5).item('fire', 20, 5.6);
+    b.spawns([[4.5, 0], [35.5, 0.5], [20, -16.5], [20, 16.5], [7.5, -14], [32.5, 13.8], [8, 13.5], [32, -13.5]]); } },
+  { name: 'The Foundry', kanji: '鉄炎', pic: 'foundry', what: 'Indoors, cut in three by rivers of iron', theme: 'foothills', duel: true, build(b) { // narrow crossings that can be held, or leapt around
+    b.go(4, { w: 5 }); b.hall(25, 32, { kit: 'works', H: 7.6, amb: 0.7, pits: [[10.5, -7.6, 3, 9.8, 'lava', 0.45], [10.5, 7.6, 3, 9.8, 'lava', 0.45], [21.5, -7.6, 3, 9.8, 'lava', 0.45], [21.5, 7.6, 3, 9.8, 'lava', 0.45]], pillars: [[5, -6, 0.32], [5, 6, 0.32], [16, -6, 0.32], [16, 6, 0.32], [27, -6, 0.32], [27, 6, 0.32]] });
+    b.item('furnace', 16, 10.6, { ry: 1.57, s: 0.75 }).item('furnace', 16, -10.6, { ry: -1.57, s: 0.75 }).item('anvil', 16, 1.6).item('anvil', 16, -1.6, { ry: 1 }).item('crate', 1.4, -11).item('crate', 1.4, 11).item('crate', 30.6, -11).item('crate', 30.6, 11).item('andon', 1.6, 0).item('andon', 30.4, 0);
+    b.spawns([[3, -9], [29, 9], [3, 9], [29, -9], [16, -7.8], [16, 7.8], [3.2, 2.6], [28.8, -2.6]]); } },
+  { name: 'Twin Bridges', kanji: '二橋', pic: 'bridges', what: 'Three islands. Take the bridge, or jump', theme: 'steps', duel: true, build(b) { // whoever stands on a bridge can be kicked off it
+    b.go(4, { w: 4, L: -1, R: -1 }); const o = { side: -1 }; b.circle(8.5, o); b.item('rockbig', 8.5, -4.2, { s: 1.2 }).lanterns(4, 5); b.spawns([[4, 0], [8.5, 5.4], [11.5, -5.4]]);
+    b.go(1, { w: 2.4 }).bridge(11, 2.4).stones([[3, 5.2, 1.3], [6.6, 6.4, 1.2, 0.5], [9.8, 5, 1.3], [5.8, -5.6, 1.5]]); b.go(1); b.centre(b.circle(10, o)); b.item('torii', 10, 0, { s: 1.2 }).ring('stoneLantern', 4, 7.4, { a: 0.78 }); b.spawns([[10, 8], [10, -8]]);
+    b.go(1, { w: 2.4 }).bridge(11, 2.4).stones([[3, -5.2, 1.3], [6.6, -6.4, 1.2, 0.5], [9.8, -5, 1.3], [5.8, 5.6, 1.5]]); b.go(1); b.circle(8.5, o); b.item('rockbig', 8.5, 4.2, { s: 1.2 }).lanterns(13, 5); b.spawns([[13, 0], [8.5, -5.4], [5.5, 5.4]]); } },
+  { name: 'Lantern Grove', kanji: '灯森', pic: 'grove', what: 'Thick bamboo. You will hear them first', theme: 'woods', duel: true, build(b) { // clumps of bamboo hide a man, and leave lanes to charge down
+    b.go(4, { w: 5 }); b.circle(19); b.grove('bamboo', 5, 7, 8, { a: 0.3 }).grove('bamboo', 9, 13, 8).ring('paperLantern', 6, 9.8, { a: 0.5 }).ring('foxStatue', 4, 3, { a: 0.78 }).ring('rockbig', 3, 15.4, { s: 1, a: 1.2 }).spawnRing(8, 10.4); } },
+  { name: 'Storm Rampart', kanji: '風城', pic: 'rampart', what: 'One long wall. Nowhere to go but through', theme: 'wall', duel: true, build(b) { // forward or back, and a guardhouse in the middle to fight over
+    b.go(4, { w: 3, L: -1, R: -1 }); const o = { side: -1 }; b.circle(10, o); b.ring('fire', 4, 7.6, { a: 0.78 }).item('crate', 10, -4.6, { ry: 0.4 }).item('barrel', 7.6, 4.4); b.spawns([[3.6, 0], [10, 6.6], [10, -7]]);
+    b.go(12, { w: 2.7 }).spikes(6, -1.7, 1.9, 2.4).item('barrel', 9.4, 2); b.guardhouse(11, 12, { kit: 'fort', H: 3.4, side: -1, dw: 3.6, dh: 2.7, win: 'LR', winK: 'open', roof: 'hip', pillars: [[4, -2.6, 0.16], [4, 2.6, 0.16], [8, -2.6, 0.16], [8, 2.6, 0.16]] }).item('andon', 6, 0).item('rack', 10.9, -4, { ry: 3.14 }).item('rack', 1.1, 4); b.spawns([[6, -4.2], [6, 4.2]]);
+    b.go(12, { w: 2.7 }).spikes(6, 1.7, 1.9, 2.4).item('barrel', 2.6, -2); b.circle(10, o); b.ring('fire', 4, 7.6, { a: 0.78 }).item('crate', 10, 4.6, { ry: 0.4 }).item('barrel', 12.4, -4.4); b.spawns([[16.4, 0], [10, -6.6], [10, 7]]); } },
+  { name: 'Frozen Mirror', kanji: '無風', pic: 'mirror', what: 'Black ice in the middle, spikes at the rim', theme: 'peaks', duel: true, build(b) { // on the ice you keep the speed you came with
+    b.go(4, { w: 5 }); b.circle(18); b.rink(18, 0, 10.5).item('ice', 18, 0, { s: 1.7 }).ring('ice', 5, 7.4, { s: 1.1, a: 0.3 }).ring('rockbig', 4, 13.4, { s: 1, a: 0.4 }).spikeRing(12, 16.4).spawnRing(8, 12.4); } },
 ];
 
 export const TAUNTS = {

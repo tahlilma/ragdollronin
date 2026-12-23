@@ -36,7 +36,7 @@ export const Cine = {
     l0.set(B.pos.x, y + mix('at') * h, B.pos.z); p0.set(B.pos.x - Math.sin(a) * d, y + mix('y') * h - (s.k === 'feet' ? clamp(fly, 0, h * 0.9) : 0), B.pos.z - Math.cos(a) * d);
     if (D.off) { const o = mix('off') * d, x = Math.cos(a) * o, z = -Math.sin(a) * o; p0.x += x; p0.z += z; l0.x += x; l0.z += z; } // room for the name on the left
     // stay out of the walls, and out of the ground
-    const hit = G.world.hitSeg(l0, p0, true); if (hit) p0.lerpVectors(l0, p0, Math.max(0.22, hit.t - 0.12)); const g = G.world.height(p0.x, p0.z); if (p0.y < g + 0.16) p0.y = g + 0.16;
+    const hit = G.world.hitSeg(l0, p0, true); if (hit) p0.lerpVectors(l0, p0, Math.max(0.22, hit.t - 0.12)); const g = G.world.level(p0.x, p0.z); if (p0.y < g + 0.16) p0.y = g + 0.16;
     const home = D.home ? smooth(0.5, 1, u) : 0; m0.lookAt(p0, l0, UP); q0.setFromRotationMatrix(m0); q0.multiply(q1.setFromAxisAngle(Z, mix('roll') * this.sgn));
     if (home > 0) { p0.lerp(cam.position, home); q0.slerp(cam.quaternion, home); } const v = lerp(mix('fov'), cam.fov, home); cam.position.copy(p0); cam.quaternion.copy(q0); cam.fov = v; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); P.vm.root.visible = home > 0.93;
   },

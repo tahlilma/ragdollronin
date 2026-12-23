@@ -13,11 +13,13 @@ import { Figure, STYLES } from './figure.js';
 import { FX, Trail } from './fx.js';
 import { Sound } from './audio.js';
 import { G } from './state.js';
+import { PVP_MAPS } from './levels.js';
+import { Ballot } from './ballot.js';
 
 const RELAY_PORT = 8787, V3 = THREE.Vector3, PI = Math.PI, a_ = new V3(), b_ = new V3();
 const TAUNTS_PVP = ['Is that all?', 'Bonk.', 'Get noodled.', 'Skill issue.', 'Honor? Never heard of it.', 'HIYAAA!', 'Come here!', 'GG', 'Nice try.', 'Again!'];
 const F = { dead: 1, inv: 2, block: 4, stun: 8, broken: 16, frenzy: 32, ground: 64, ripo: 128 }, ACT = { slash: 1, charge: 2, iai: 3, kick: 4, rec: 5, thrust: 6 };
-export const playerStyle = (col, fem) => { const s = fem ? STYLES.playerF : STYLES.player; return col ? Object.assign({}, s, { band: col, cord: col }) : s; };
+export const playerStyle = (col, fem) => { const s = fem ? STYLES.playerF : STYLES.player; return col ? Object.assign({}, s, { band: col, cord: col, sash: col }) : s; };
 const r2 = (v) => Math.round(v * 100) / 100;
 
 // How far a rival's clock is from ours along one route, and how unevenly their packets arrive on it.
@@ -62,7 +64,7 @@ export class Remote {
     const was = this.fl; if (!!c.bd !== this.fem) { this.fem = !!c.bd; if (this.fig) this.fig.dispose(); this.fig = null; } this.hp = c.hp; this.fl = c.fl; this.cracks = c.bk || 0; this.fin = c.fi; const n = c.n | 0; if (n !== this.n) { this.n = n; if (c.ak === 1 || c.ak === 6) Sound.at(this.pos, 'air', 0.9); else if (c.ak === 3) Sound.at(this.pos, 'iai', 0.8); else if (c.ak === 2) Sound.at(this.pos, 'sheathe'); } this.act = c.ak | 0; this.at = (c.at || 0) + clamp(rt - c.ts, -60, 140) / 1000; this.rho = c.ar || 0; const ic = c.ic || 0; if (ic >= 1 && this.ic < 1) { Sound.at(this.pos, 'charged'); FX.glint(a_.set(this.pos.x, this.pos.y + 1, this.pos.z), '#ffe08a', 1.2); } this.ic = ic; this.ready = true;
     if (this.fl & F.dead) { if (!(was & F.dead) || this.fig) this.fall(c); return; } this.body(); if (this.broken !== this.wasBroken) { this.wasBroken = this.broken; this.fig.setWeapon('katana', this.broken ? 0.4 : 0.76); } this.pose(dt);
   }
-  fall(c) { if (!this.fig) return; const v = this.vel.clone().multiplyScalar(0.6); v.y = Math.max(v.y, 2.5); const rag = this.fig.ragdoll(v, 1.2), p = a_.set(this.pos.x, this.pos.y + 1.2, this.pos.z).clone(), cut = c.cm && rag.sever(c.cm, new V3(rand(-2, 2), rand(3, 5), rand(-2, 2))); FX.blood(p, cut ? 74 : 44, new V3(rand(-1, 1), 0.6, rand(-1, 1)), 6.5); if (cut) FX.gibs(p, c.cm === 'waist' ? 12 : 5, null, 3.2, 0.04); else if (rag.by.chest) rag.wound(rag.by.chest, new V3(0.03, 0.24, -0.1), new V3(0, 0.5, -1), 0.9, 4.5); rag.twitch = 2; G.corpses.push({ fig: this.fig, rag, t: 0, s: 1 }); this.fig = null; Sound.at(p, cut ? (c.cm === 'waist' ? 'bisect' : 'sever') : 'flesh', cut ? 1 : 3); if (c.cm === 'head' && cut) Sound.at(p, 'gurgle', 0.8); else Sound.voice(this, cut ? 'agony' : 'dying', p, { vol: 0.95, rev: 0.12 }); }
+  fall(c) { if (!this.fig) return; const v = this.vel.clone().multiplyScalar(0.6); v.y = Math.max(v.y, 2.5); const rag = this.fig.ragdoll(v, 1.2), p = a_.set(this.pos.x, this.pos.y + 1.2, this.pos.z).clone(), cut = c.cm && rag.sever(c.cm, new V3(rand(-2, 2), rand(3, 5), rand(-2, 2))); if (cut) rag.dismember(Math.floor(rand(1, 4)), v); FX.blood(p, cut ? 74 : 44, new V3(rand(-1, 1), 0.6, rand(-1, 1)), 6.5); if (cut) FX.gibs(p, c.cm === 'waist' ? 22 : 10, null, 3.2, 0.04, c.cm === 'waist' ? 'torso' : ''); else if (rag.by.chest) rag.wound(rag.by.chest, new V3(0.03, 0.24, -0.1), new V3(0, 0.5, -1), 0.9, 4.5); rag.twitch = 2; G.corpses.push({ fig: this.fig, rag, t: 0, s: 1 }); this.fig = null; Sound.at(p, cut ? (c.cm === 'waist' ? 'bisect' : 'sever') : 'flesh', cut ? 1 : 3); if (c.cm === 'head' && cut) Sound.at(p, 'gurgle', 0.8); else Sound.voice(this, cut ? 'agony' : 'dying', p, { vol: 0.95, rev: 0.12 }); }
   pose(dt) {
     const f = this.fig, t = this.at; f.pos.copy(this.pos); f.yaw = this.yaw; f.offHand = null; const o = { vx: this.vel.x, vz: this.vel.z, crouch: 0.12, twist: -0.2, headPitch: this.pitch, wr: 24, air: !(this.fl & F.ground) }; let live = false;
     if (this.act === ACT.slash) { const w = this.fin ? 0.095 : 0.066, act = this.fin ? 0.12 : 0.105, u = (t - w) / act; if (u < 0) { f.aimCut(this.rho, -1.85, 0.38); o.wr = 40; } else { f.aimCut(this.rho, lerp(-1.5, 1.3, easeOut(clamp(u, 0, 1))), 0.46); if (u < 1.2) { f.snapWeapon(); live = true; } } o.twist = Math.cos(this.rho) * -lerp(-0.5, 0.5, clamp(u, 0, 1)); o.lean = 0.2; }
@@ -95,7 +97,7 @@ export const Net = {
   wantsDirect() { return Settings.direct === 'always' || (Settings.direct === 'friends' && this.room !== 'public'); },
   dial() {
     const L = this.link = new Link({
-      url: `${this.relayBase()}/ws?room=${encodeURIComponent(this.code(this.room))}`, direct: this.wantsDirect(), hello: () => ({ name: this.name, key: this.key }),
+      url: `${this.relayBase()}/ws?room=${encodeURIComponent(this.code(this.room))}`, direct: this.wantsDirect(), hello: () => ({ name: this.name, key: this.key, maps: PVP_MAPS.length }),
       onOpen: (m) => { if (this.link === L) this.welcome(m); }, onMsg: (m, direct) => { if (this.link === L) this.onMsg(m, direct); },
       onSnap: (id, s, route) => { if (this.link !== L || id === this.id || !this.roster.has(id)) return; let r = this.remotes.get(id); if (!r) { r = new Remote(id); this.remotes.set(id, r); } r.push(s, route); },
       onDown: (was) => { if (this.link !== L) return; if (was || this.tries) this.lost(); else { this.disconnect(); if (this.onFail) this.onFail(this.isOnline() ? 'Could not reach the online duel server. Try again in a moment.' : 'Could not reach the duel relay. Start it with "npm start".'); } },
@@ -104,11 +106,14 @@ export const Net = {
   // the relay went away in the middle of a duel: keep trying for a few seconds before giving up. Direct lines stay up meanwhile
   lost() { this.connected = false; if (this.tries >= RETRY.length) { this.disconnect(); G.onNetLost(); return; } clearTimeout(this.again); this.again = setTimeout(() => { if (this.link) this.link.dial(); }, RETRY[this.tries++]); },
   welcome(m) {
-    const back = this.tries > 0; if (back && m.id !== this.id) for (const id of [...this.remotes.keys()]) this.drop(id); this.tries = 0; this.id = m.id; this.color = m.color; this.target = m.target || 10; this.setRoster(m.roster); this.connected = true; this.over = m.over ? { winner: 0, t: 8 } : null; const moved = (m.map | 0) !== this.map; this.map = m.map | 0;
+    const back = this.tries > 0; if (back && m.id !== this.id) for (const id of [...this.remotes.keys()]) this.drop(id); this.tries = 0; this.id = m.id; this.color = m.color; this.target = m.target || 10; this.setRoster(m.roster); this.connected = true; Ballot.close(); this.over = m.over ? this.ended(m) : null; const moved = (m.map | 0) !== this.map; this.map = m.map | 0;
     if (!back) { if (this.onWelcome) this.onWelcome(m); } else { this.say('Back in the duel', '#9fe8ff'); if (moved) G.newMatch(this.map); }
   },
+  // the round is won: how long until the next one, and the maps to choose from (a relay from before voting names none)
+  ended(m) { const v = m.vote, o = { winner: m.winner | 0, t: v ? v.ms / 1000 : 8 }; if (v && Array.isArray(v.opts)) { o.opts = v.opts.filter((i) => PVP_MAPS[i]); o.by = new Map(v.by); if (o.opts.length === v.opts.length) Ballot.open(o); } return o; },
+  vote(i) { const o = this.over; if (!o || !o.opts || o.opts[i] === undefined || o.by.get(this.id) === i) return; o.by.set(this.id, i); this.send({ t: 'vote', i }); Sound.click(); Ballot.draw(o); },
   disconnect() { clearTimeout(this.again); const l = this.link; this.link = null; this.reset(); if (l) l.close(); },
-  reset() { this.connected = false; this.id = 0; this.tries = 0; for (const r of this.remotes.values()) r.dispose(); this.remotes.clear(); this.roster.clear(); this.over = null; this.feed = []; this.last = null; this.due = []; },
+  reset() { this.connected = false; this.id = 0; this.tries = 0; for (const r of this.remotes.values()) r.dispose(); this.remotes.clear(); this.roster.clear(); this.over = null; Ballot.close(); this.feed = []; this.last = null; this.due = []; },
   send(o) { if (this.link) this.link.send(o); },
   // news that must arrive: a blow, a kick, a parry. ts lets the other side time it to the swing it belongs to
   tell(m) { if (this.link) this.link.tell({ ...m, ts: Math.round(performance.now() * 10) / 10 }, this.rivals()); },
@@ -131,8 +136,9 @@ export const Net = {
       case 'ouch': { const r = this.remotes.get(m.id); if (r && r.ready && m.by !== this.id) { FX.blood(a_.set(r.pos.x, r.pos.y + 1.2, r.pos.z), 16 + (m.dmg | 0) * 8, new V3(rand(-1, 1), 0.5, rand(-1, 1)), 4); Sound.at(r.pos, 'flesh', m.dmg | 0); } else if (r && r.ready && m.dmg >= 3) FX.text(a_.set(r.pos.x, r.pos.y + 1.9, r.pos.z), 'CRITICAL', '#ffe14a', 22); break; }
       case 'parry': { const r = this.remotes.get(m.from); if (G.mode !== 'pvp' || !G.player || !r) break; const p = new V3((G.player.pos.x + r.pos.x) / 2, r.pos.y + 1.35, (G.player.pos.z + r.pos.z) / 2); if (m.to === this.id) G.player.getParried(p, !!m.pf); else { p.set(r.pos.x, r.pos.y + 1.3, r.pos.z); FX.parryBurst(p, 0.6); Sound.at(p, 'clang', 0.8); } break; }
       case 'kill': this.setRoster(m.roster); this.onKill(m); break;
-      case 'over': this.setRoster(m.roster); this.over = { winner: m.winner, t: 8 }; Sound.gong(); break;
-      case 'match': this.setRoster(m.roster); this.over = null; this.map = m.map | 0; if (G.mode === 'pvp') G.newMatch(this.map); break;
+      case 'over': this.setRoster(m.roster); this.over = this.ended(m); Sound.gong(); break;
+      case 'votes': if (this.over && this.over.by && m.vote) { this.over.by = new Map(m.vote.by); this.over.t = m.vote.ms / 1000; Ballot.draw(this.over); } break;
+      case 'match': this.setRoster(m.roster); this.over = null; Ballot.close(); this.map = m.map | 0; if (G.mode === 'pvp') G.newMatch(this.map); break;
       case 'say': { const r = this.remotes.get(m.id); if (r && r.ready && !r.dead) FX.text(a_.set(r.pos.x, r.pos.y + 2.2, r.pos.z), TAUNTS_PVP[(m.i | 0) % TAUNTS_PVP.length], '#fff', 15, { bubble: true, life: 1.8, vy: 0.1 }); break; }
     }
   },
@@ -144,7 +150,7 @@ export const Net = {
     const P = G.player, r = this.remotes.get(m.from); if (!P || P.dead || !r) return; if (m.t === 'kick') { const y = clamp(+m.kx || 0, -800, 800) / 800 * PI, p = a_.set(P.pos.x, P.pos.y + 1, P.pos.z).clone(); if (P.shove(-Math.sin(y) * 10, 3.4, -Math.cos(y) * 10, { name: r.name, id: r.id })) FX.smoke(p, 4, '#cfc8bc', 0.4, 0.4, 0.4); return; }
     const iai = m.ky === 1, dmg = clamp(m.dmg | 0, 1, 4), res = P.receive({ remote: r.id, id: r.id, x: r.pos.x, z: r.pos.z, dmg, name: r.name, heavy: iai, kb: 4 + dmg }); if (res === 'hit') this.tell({ t: 'ouch', by: r.id, dmg, x: r2(P.pos.x), y: r2(P.pos.y) });
   },
-  update(dt) { const now = performance.now(); for (const r of this.remotes.values()) r.update(now, dt); if (this.due.length) { const d = this.due; this.due = []; for (const q of d) if (now >= q.by || (q.ts ? q.r.rt >= q.ts - 4 : now >= q.at)) this.land(q.m); else this.due.push(q); } for (const f of this.feed) f.t -= dt; this.feed = this.feed.filter((f) => f.t > 0); if (this.over && this.over.t > 0) this.over.t -= dt; },
+  update(dt) { const now = performance.now(); for (const r of this.remotes.values()) r.update(now, dt); if (this.due.length) { const d = this.due; this.due = []; for (const q of d) if (now >= q.by || (q.ts ? q.r.rt >= q.ts - 4 : now >= q.at)) this.land(q.m); else this.due.push(q); } for (const f of this.feed) f.t -= dt; this.feed = this.feed.filter((f) => f.t > 0); if (this.over && this.over.t > 0) { this.over.t -= dt; Ballot.tick(this.over); } },
   tick(p) {
     if (!this.link || !this.id && !this.tries || !p) return; const now = performance.now(), A = p.act, ak = A ? ACT[A.k] || 0 : 0; if (A !== this.lastA) { this.lastA = A; if (A) this.seq = ((this.seq || 0) + 1) & 65535; }
     const fl = (p.dead ? F.dead : 0) | (p.invuln > 0 || p.dashI > 0 ? F.inv : 0) | (p.blocking ? F.block : 0) | (p.stun > 0 || p.down > 0 ? F.stun : 0) | (p.broken ? F.broken : 0) | (p.frenzyT > 0 ? F.frenzy : 0) | (p.body.grounded ? F.ground : 0) | (p.riposte > 0 ? F.ripo : 0), L = this.last, still = L && !A && Math.abs(p.pos.x - L.p[0]) + Math.abs(p.pos.y - L.p[1]) + Math.abs(p.pos.z - L.p[2]) < 0.03 && Math.abs(p.yaw - L.yw) < 0.01 && fl === L.fl && p.hp === L.hp, urgent = L && (L.fl !== fl || L.n !== (this.seq || 0) || L.hp !== p.hp);
@@ -162,7 +168,7 @@ export const Net = {
       if (q && q.away) word('away', x - 58 * S, y + S, 11, 'rgba(255,255,255,0.6)', { al: 'right', w: 700, o: 0 }); else if (ms) word(`${line ? '⇄ ' : ''}${ms} ms`, x - 58 * S, y + S, 11, tint(ms), { al: 'right', w: 700, o: 0 }); word(`${r.kills} / ${r.deaths}`, x - 6 * S, y + S, 13.5, '#fff', { al: 'right', w: 700, o: 0 }); y += 25 * S;
     }
     if (this.tries) { word('Connection lost. Reconnecting…', x, y + 6 * S, 13, '#ff9a80', { al: 'right', w: 700 }); y += 22 * S; } y += 8 * S; for (const f of this.feed) { c.globalAlpha = Math.min(1, f.t); word(f.text, x, y, 13.5, f.col, { al: 'right', w: 700 }); y += 20 * S; } c.globalAlpha = 1;
-    const P = G.player; if (P.dead) { word(!G.killedBy ? 'DEFEATED' : G.killedHow === 'fall' || G.killedHow === 'lava' ? `${G.killedBy.toUpperCase()} TAKES THE KILL` : `SLAIN BY ${G.killedBy.toUpperCase()}`, W / 2, H * 0.42, 40, '#ff6a5a', { f: '"Shippori Mincho B1", serif', ls: 4 }); word(`Back in ${Math.max(1, Math.ceil(2.6 - P.deadT))}`, W / 2, H * 0.42 + 44 * S, 16, '#fff'); }
-    if (this.over) { const w = this.roster.get(this.over.winner); word(w ? `${w.name.toUpperCase()} WINS THE DUEL` : 'DUEL OVER', W / 2, H * 0.24, 46, w ? w.color : '#fff', { f: '"Shippori Mincho B1", serif', ls: 4 }); word(`Next duel in ${Math.max(1, Math.ceil(this.over.t))}`, W / 2, H * 0.24 + 46 * S, 16, '#fff'); } else if (L.length < 2) word('Waiting for a rival. Share the room code.', W / 2, H * 0.34, 16, 'rgba(255,255,255,0.8)');
+    const P = G.player; if (P.dead && !(this.over && this.over.opts)) { word(!G.killedBy ? 'DEFEATED' : G.killedHow === 'fall' || G.killedHow === 'lava' ? `${G.killedBy.toUpperCase()} TAKES THE KILL` : `SLAIN BY ${G.killedBy.toUpperCase()}`, W / 2, H * 0.42, 40, '#ff6a5a', { f: '"Shippori Mincho B1", serif', ls: 4 }); word(`Back in ${Math.max(1, Math.ceil(2.6 - P.deadT))}`, W / 2, H * 0.42 + 44 * S, 16, '#fff'); }
+    if (this.over) { const w = this.roster.get(this.over.winner); word(w ? `${w.name.toUpperCase()} WINS THE DUEL` : 'DUEL OVER', W / 2, H * 0.24, 46, w ? w.color : '#fff', { f: '"Shippori Mincho B1", serif', ls: 4 }); if (!this.over.opts) word(`Next duel in ${Math.max(1, Math.ceil(this.over.t))}`, W / 2, H * 0.24 + 46 * S, 16, '#fff'); } else if (L.length < 2) word('Waiting for a rival. Share the room code.', W / 2, H * 0.34, 16, 'rgba(255,255,255,0.8)');
   },
 };

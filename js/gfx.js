@@ -220,16 +220,16 @@ uniform vec4 uCut[3];
 varying float vPart; uniform vec4 uWnd[${WOUNDS}], uWndD[${WOUNDS}];
 #endif
 vec2 gore(vec3 lp, vec4 nz) {
-  float wet = 0.0, gash = 0.0;
+  float wet = 0.0, gash = 0.0, near = 0.0;
   #ifdef FLESH
     for (int i = 0; i < ${WOUNDS}; i++) {
       vec4 w = uWnd[i]; if (abs(w.w - vPart) > 0.4) continue;
       vec4 d = uWndD[i]; vec3 q = lp - w.xyz, nr = normalize(vec3(w.x, 0.0, w.z) + 1e-5); q -= nr * clamp(dot(q, nr), -0.07, 0.07); float al = dot(q, d.xyz), r = length(q - d.xyz * al), t = clamp(abs(al) / d.w, 0.0, 1.0), open = d.w * 0.15 * sqrt(1.0 - t * t);
       if (d.w > 0.02) gash = max(gash, smoothstep(open, open * 0.15, r + (nz.r - 0.5) * 0.014) * step(t, 0.995));
-      vec3 s = q - d.xyz * clamp(al, -d.w, d.w); s.y += clamp(-s.y, 0.0, 0.3) * (0.55 + 0.4 * smoothstep(0.35, 0.65, nz.r)); // it runs down
-      wet = max(wet, smoothstep(0.15, 0.03, length(s) - (nz.g - 0.5) * 0.14 - d.w * 0.2));
+      vec3 s = q - d.xyz * clamp(al, -d.w, d.w); near = max(near, 1.0 - smoothstep(0.03, 0.24, length(s))); float run = texture2D(uNoise, vec2((lp.x + lp.z) * 2.6 + w.y * 3.0, w.x * 5.0 + 0.37)).r; s.y += clamp(-s.y, 0.0, 0.34) * 0.96 * smoothstep(0.47, 0.6, run); // it runs down, in separate trickles
+      wet = max(wet, 1.0 - smoothstep(0.012, 0.045, length(s) - (nz.g - 0.5) * 0.09 - d.w * 0.08));
     }
-    float th = nz.r * 0.62 + nz.g * 0.38; wet = max(wet, smoothstep(0.86 - uBlood * 0.62, 0.8 - uBlood * 0.62, 1.0 - th) * step(0.01, uBlood));
+    float th = nz.r * 0.62 + nz.g * 0.38; float sk = uBlood * mix(0.22, 0.8, near) * 0.62; /* it soaks in around the wounds; the rest of the body only gets flecks */ wet = max(wet, smoothstep(0.8 - sk, 0.86 - sk, 1.0 - th) * step(0.01, uBlood));
   #else
     float th = nz.r * 0.55 + nz.g * 0.3 + 0.15 * sin(lp.y * 60.0 + nz.g * 20.0); wet = smoothstep(0.02, 0.12, uBlood * 0.95 - th * 0.72) * step(0.01, uBlood);
   #endif
@@ -301,7 +301,7 @@ export function uber(o = {}) {
 if (!gl_FrontFacing) fr = 0.0;
 #endif
 outgoingLight += uRimCol * fr * uRimK * (0.35 + diffuseColor.rgb);
-          outgoingLight = mix(outgoingLight, uFlash.rgb * (0.7 + 1.6 * (1.0 - nv)), uFlash.a);
+          if (uFlash.a < 0.0) outgoingLight += uFlash.rgb * -uFlash.a * 2.2 * pow(1.0 - nv, 2.5); /* below zero: only the outline glows */ else outgoingLight = mix(outgoingLight, uFlash.rgb * (0.7 + 1.6 * (1.0 - nv)), uFlash.a);
           if (uFade > 0.0) outgoingLight += uFlash.rgb * 5.0 * smoothstep(0.08, 0.0, nz.r * 0.75 + nz.g * 0.25 - uFade); }
         #include <opaque_fragment>`);
   };

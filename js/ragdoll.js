@@ -83,7 +83,7 @@ export class Ragdoll {
   island(q) { const S = new Set([q]), st = [q]; while (st.length) { const a = st.pop(); for (const c of this.c) if (!c.min) { const b = c.a === a ? c.b : c.b === a ? c.a : null; if (b && !S.has(b)) { S.add(b); st.push(b); } } } return S; }
   push(q, v) { for (const a of this.island(q)) a.v.add(v); this.still = 0; }
   dropSoft() { const id = new Map(); let n = 0; for (const q of this.L) if (!id.has(q)) { n++; for (const a of this.island(q)) id.set(a, n); } this.c = this.c.filter((c) => !c.min || id.get(c.a) === id.get(c.b)); this.still = 0; }
-  wound(q, lp, ld, k = 1, T = 4) { this.wounds.push({ q, p: lp.clone(), d: ld.clone().normalize(), k, T: T * rand(0.85, 1.2), t: 0, ph: rand(0, 1) }); }
+  wound(q, lp, ld, k = 1, T = 4) { this.wounds.push({ q, p: lp.clone(), d: ld.clone().normalize(), k: k * 1.2, T: T * rand(1.15, 1.7), t: 0, ph: rand(0, 1) }); }
   // world plane -> a part's own space: the side n points to is positive
   toPart(q, p, n, out) { const e = q.W.elements; out.set(n.x * e[0] + n.y * e[1] + n.z * e[2], n.x * e[4] + n.y * e[5] + n.z * e[6], n.x * e[8] + n.y * e[9] + n.z * e[10]); return n.x * (e[12] - p.x) + n.y * (e[13] - p.y) + n.z * (e[14] - p.z); }
 
@@ -122,9 +122,31 @@ export class Ragdoll {
   lop(name, u = 0.5, tilt = null) {
     const q = this.by[name]; if (!q || !q.a || q.lopped || q.lump || !Settings.gore) return null; const a = q.a, b = q.b, L = a.p.distanceTo(b.p); u = clamp(u, 0.14, 0.86); q.lopped = true; const x = a.p.clone().lerp(b.p, u), y = _y.subVectors(a.p, b.p).normalize().clone(), N = y.clone(); if (tilt) { _b.copy(tilt).normalize(); if (_b.dot(y) < 0) _b.negate(); if (_b.dot(y) > 0.3) N.lerp(_b, 0.75).normalize(); else N.addScaledVector(_b, 0.5).normalize(); }
     this.c = this.c.filter((c) => c.min || !((c.a === a && c.b === b) || (c.a === b && c.b === a))); const v = a.v.clone().lerp(b.v, u), e1 = this.add('end', x.clone().addScaledVector(y, 0.01), v.clone(), 0.05 * this.s), e2 = this.add('top', x.clone().addScaledVector(y, -0.01), v.clone(), 0.05 * this.s); this.c.push({ a, b: e1, l: u * L, k: 1 }, { a: e2, b, l: (1 - u) * L, k: 1 });
-    const NN = new V3(), w = this.toPart(q, x, N, NN), t = q.twin(); this.pieces.push(t); q.clip(NN, w); t.clip(NN.clone().negate(), -w); const par = q.par; this.hang(q, a, e1, par); this.hang(t, e2, b, null); t.lopped = true; for (const o of this.pieces) if (o.par === q && o !== t && o.a !== a) o.par = t;
+    const NN = new V3(), w = this.toPart(q, x, N, NN), t = q.twin(); this.pieces.push(t); q.clip(NN, w); t.clip(NN.clone().negate(), -w); const par = q.par; this.hang(q, a, e1, par); this.hang(t, e2, b, null); t.lopped = true; for (const o of this.pieces) if (o.par === q && o !== t && o.a !== a) { if (o.a === b && o.b === a) this.hang(o, b, e2, t); else o.par = t; } // a foot goes with its half of the shin
     const f = q.clips[q.clips.length - 1], g = t.clips[t.clips.length - 1], big = name.startsWith('th') || name.startsWith('ua'); if (f) { const o = new V3(0, Math.abs(f.y) > 0.2 ? -f.w / f.y : -0.2, 0); this.wound(q, o, _c.set(-f.x, -f.y, -f.z), big ? 1 : 0.75, big ? 4.6 : 3.6); } if (g) this.wound(t, new V3(0, Math.abs(g.y) > 0.2 ? -g.w / g.y : -0.2, 0), _c.set(-g.x, -g.y, -g.z), 0.35, 2.2);
     this.dropSoft(); return e2;
+  }
+  // is this part still whole, and still where it belongs?
+  whole(n) { const q = this.by[n]; return !!q && (n === 'head' ? !q.lump : !!q.a && !!q.b && !q.lopped && !q.lump && !q.gone); }
+  /* Take up to n more pieces off, anywhere a joint or a bone will give: hands and feet as well as whole limbs.
+   * v: which way they fly; not: a pattern for what must stay on. Returns the names of what went. */
+  dismember(n, v, not = null) {
+    if (!Settings.gore) return []; const out = [], l = ['head', 'uaR', 'uaL', 'faR', 'faL', 'thR', 'thL', 'shR', 'shL'].filter((k) => this.whole(k) && !(not && not.test(k))); for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; }
+    for (const k of l) { if (out.length >= n) break; if (!this.whole(k)) continue; _d.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize(); const end = (k[0] === 'f' || k[0] === 's') && Math.random() < 0.45, r = k === 'head' ? this.behead(_d) : this.lop(k, end ? 0.85 : rand(0.22, 0.75), _d); if (!r) continue; this.push(r, _d.set(rand(-1.8, 1.8), rand(1.6, 4.4), rand(-1.8, 1.8)).addScaledVector(v, rand(0.4, 1)).clone()); out.push(k); }
+    return out;
+  }
+  // a piece that has already been cut off and is hit again: nothing left of it but lumps
+  burst(q) {
+    const p = q.a.p.clone(); if (q.b && !q.c) p.lerp(q.b.p, 0.5); FX.gibs(p, q.n === 'head' ? 16 : 11, null, 3.4, 0.036, q.n === 'head' ? 'head' : ''); FX.blood(p, 46, new V3(0, 1, 0), 5); FX.pool(p.x, FX.world ? FX.world.groundAt(p.x, p.z, p.y + 0.5) : p.y, p.z, rand(0.8, 1.3) * this.s, 0.8);
+    q.gone = true; q.m.visible = false; q.free(); this.pieces = this.pieces.filter((o) => o !== q); this.wounds = this.wounds.filter((w) => w.q !== q); if (this.fly && this.fly.q === q.a) this.fly = null; this.still = 0;
+  }
+  // No legs left to stand on, and not dead yet: hand over hand, away from you, for as long as the blood lasts
+  crawl(dt) {
+    const P = this.p, N = P.neck; this.crawlT -= dt; if (!N || !this.whole('head') || (!this.whole('uaR') && !this.whole('uaL'))) { this.crawlT = 0; return; } this.still = 0; if (!N.on && !P.shR.on && !P.shL.on) return;
+    this.crawlP = (this.crawlP || 0) + dt * 3.6; const D = this.crawlD, w = Math.sin(this.crawlP), k = Math.min(1, this.crawlT / 1.5), pull = Math.abs(Math.cos(this.crawlP)) * 0.4 * k * this.s; for (const q of [N, P.shR, P.shL, P.head]) q.p.addScaledVector(D, pull * dt); P.head.v.y += 24 * dt * k;
+    for (const [n, e] of [['R', 1], ['L', -1]]) if (this.whole('ua' + n) && this.whole('fa' + n) && w * e > 0) { const h = P['ha' + n]; h.v.set(D.x * 2.2 * k, 1.1 * w * e, D.z * 2.2 * k); } // the free hand reaches, the other one drags
+    if ((this.smearT = (this.smearT || 0) - dt) <= 0) { this.smearT = 0.11; const h = P["hip'"] && this.halved ? N : P.hip, g = FX.world ? FX.world.groundAt(h.p.x, h.p.z, h.p.y + 0.4) : h.p.y; if (h.p.y - g < 0.45) { FX.decal(h.p.x + rand(-0.06, 0.06), g, h.p.z + rand(-0.06, 0.06), rand(0.5, 0.85) * this.s, 3 + Math.floor(Math.random() * 4), 0, D); FX.soak(h.p.x, h.p.z, 0.25); } }
+    if (this.crawlT <= 0) this.twitch = 1.6;
   }
   // the old names, still what the duel protocol sends
   sever(part, vel) {
@@ -151,7 +173,7 @@ export class Ragdoll {
 
   // ---------- time ----------
   update(dt, world) {
-    this.t += dt; if (this.twitch > 0) this.spasm(dt); if (this.still > 0.7) return; const n = Math.max(1, Math.min(4, Math.ceil(dt / 0.009))), h = dt / n, L = this.L, C = this.c; let mv = 0;
+    this.t += dt; if (this.crawlT > 0) this.crawl(dt); else if (this.twitch > 0) this.spasm(dt); if (this.still > 0.7) return; const n = Math.max(1, Math.min(4, Math.ceil(dt / 0.009))), h = dt / n, L = this.L, C = this.c; let mv = 0;
     for (let k = 0; k < n; k++) {
       for (const q of L) { q.v.y -= 19 * h; q.v.multiplyScalar(1 - 0.35 * h); q.o.copy(q.p); q.p.addScaledVector(q.v, h); }
       for (let it = 0; it < 6; it++) for (const c of C) { const a = c.a.p, b = c.b.p; _a.subVectors(b, a); const d = _a.length() || 1e-4; if (c.min && d >= c.l) continue; _a.multiplyScalar(((d - c.l) / d) * 0.5 * c.k); a.add(_a); b.sub(_a); }
@@ -182,6 +204,6 @@ export class Ragdoll {
     if (top && tk > 0.05) { if (!this.tap || !this.tap.on) this.tap = this.t < 1 || Math.random() < 0.1 ? Sound.gush(top.at, tk) : null; if (this.tap) this.tap.set(top.at, Math.min(1, tk)); } else if (this.tap) { this.tap.stop(0.4); this.tap = null; }
   }
   fade(f) { for (const q of this.pieces) q.fade(f); }
-  free() { if (this.tap) this.tap.stop(0.05); this.tap = null; for (const q of this.pieces) q.free(); for (const g of this.guts) if (g.r.a === g.A) g.r.stop(); this.guts = []; }
+  free() { if (this.tap) this.tap.stop(0.05); this.tap = null; for (const q of this.pieces) q.free(); this.crawlT = 0; for (const g of this.guts) if (g.r.a === g.A) g.r.stop(); this.guts = []; }
 }
-const a2 = new V3();
+const a2 = new V3(), _d = new V3();

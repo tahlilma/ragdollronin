@@ -31,8 +31,10 @@ export const Field = {
   best: { score: 0, wave: 0 }, wave: 0, score: 0, flow: 0, onBest: null,
   get mult() { return Math.min(5, 1 + Math.floor(this.flow / 4)); },
   begin() {
-    const C = G.world.circles[0]; Object.assign(this, { A: { x: C.x, z: C.z, r: C.r, y: G.world.groundAt(C.x, C.z) }, wave: 0, score: 0, shown: 0, flow: 0, kills: 0, queue: [], st: 'calm', t: 1.6, taken: [], tally: [], order: BOSSES.slice().sort(() => Math.random() - 0.5), hurt: false, far: 0, record: false, pop: 0, spawnT: 0 }); this.lastHp = G.player.hp; G.mods = null; G.boss = null;
+    this.ground(); Object.assign(this, { wave: 0, score: 0, shown: 0, flow: 0, kills: 0, queue: [], st: 'calm', t: 1.6, taken: [], tally: [], order: BOSSES.slice().sort(() => Math.random() - 0.5), hurt: false, far: 0, record: false, pop: 0, spawnT: 0 }); this.lastHp = G.player.hp; G.mods = null; G.boss = null;
   },
+  // the widest clearing, or the nearer of two: where a boss makes his stand
+  ground() { const W = G.world, P = G.player.pos, C = W.grounds().sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0]; return this.A = { x: C.x, z: C.z, r: C.r, y: W.groundAt(C.x, C.z, W.baseY(C.x, C.z) + 0.75) }; },
   bossOf(n) { return this.order[(n / 10 - 1) % this.order.length]; },
   // who walks out for wave n
   roster(n) {
@@ -40,18 +42,20 @@ export const Field = {
     while (b >= 2 && l.length < 16) { const o = Object.keys(C).filter((k) => C[k] <= b && l.filter((q) => q === k).length < cap[k] && !(k === 'archer' && n < 3)); if (!o.length) break; const k = pick(o); l.push(k); b -= C[k]; } return l;
   },
   opts(k, n) { const T = KINDS[k]; return { hp: T.hp + Math.floor((n - 1) / 6), tempo: 1 + Math.min(0.28, n * 0.014), combo: n >= 13 ? 3 : n >= 6 ? 2 : 1, volley: n >= 9 ? 2 : 1 }; },
-  // the far side of the field, where there is ground to stand on
-  spot() { const P = G.player, A = this.A; let b = null, bs = -1e9; for (let i = 0; i < 14; i++) { const a = rand(0, TAU), r = A.r * rand(0.35, 0.78), x = A.x + Math.sin(a) * r, z = A.z + Math.cos(a) * r; if (!G.world.safe(x, z, A.y)) continue; const d = Math.hypot(x - P.pos.x, z - P.pos.z), s = (d < 6 ? d * 4 : 24 + Math.min(d, 14)) + rand(0, 5) - G.foes.reduce((m, f) => m + (Math.hypot(f.pos.x - x, f.pos.z - z) < 2.5 ? 12 : 0), 0); if (s > bs) { bs = s; b = { x, z }; } } return b || { x: A.x, z: A.z }; },
+  // the far side of the field, where there is ground to stand on. On the broken grounds: anywhere near him, best where a man can walk to him
+  spot() { const P = G.player, A = this.A, W = G.world, duel = W.def.duel; let b = null, bs = -1e9; for (let i = 0; i < (duel ? 30 : 14); i++) { const q = duel ? W.spawnPts[i] : 0, a = rand(0, TAU), r = duel ? rand(6, 15) : A.r * rand(0.35, 0.78), o = duel ? P.pos : A, x = q ? q.x : o.x + Math.sin(a) * r, z = q ? q.z : o.z + Math.cos(a) * r; if (duel ? !W.roomy(x, z) : !W.safe(x, z, A.y)) continue; const go = !duel || W.walkable(P.pos, { x, z }), d = Math.hypot(x - P.pos.x, z - P.pos.z), s = (d < 6 ? d * 4 : 24 + Math.min(d, 14)) - (d > 17 ? d - 17 : 0) + (go ? 9 : 0) + rand(0, 5) - G.foes.reduce((m, f) => m + (Math.hypot(f.pos.x - x, f.pos.z - z) < 2.5 ? 12 : 0), 0); if (s > bs) { bs = s; b = { x, z, go }; } } return b || { x: A.x, z: A.z, go: false }; },
   next() {
     const n = ++this.wave; this.queue = this.roster(n); this.st = 'fight'; this.spawnT = 0.4; this.hurt = false; this.total = this.queue.length;
-    if (n % 10 === 0) { const k = this.bossOf(n), P = G.player, A = this.A, a = yawOf(A.x - P.pos.x, A.z - P.pos.z), B = makeBoss(k, A.x - Math.sin(a) * 2.5, A.z - Math.cos(a) * 2.5, yawOf(P.pos.x - A.x, P.pos.z - A.z), A); B.hp = B.maxHp = Math.round(B.maxHp * Math.min(1, 0.42 + n * 0.008)); G.boss = B; G.foes.push(B); P.act = null; P.vel.x = P.vel.z = 0; Cine.begin(k, false, 2); Sound.gong(); this.spawnT = 6; } else { HUD.say(`WAVE ${n}`, n === 1 ? 'Hold the field' : n % 10 === 9 ? 'Someone is watching' : '', '#ffe9c0', 1.5); Sound.danger(); }
+    if (n % 10 === 0) { const k = this.bossOf(n), P = G.player, A = this.ground(), a = yawOf(A.x - P.pos.x, A.z - P.pos.z), B = makeBoss(k, A.x - Math.sin(a) * 2.5, A.z - Math.cos(a) * 2.5, yawOf(P.pos.x - A.x, P.pos.z - A.z), A); B.hp = B.maxHp = Math.round(B.maxHp * Math.min(1, 0.42 + n * 0.008)); G.boss = B; G.foes.push(B); P.act = null; P.vel.x = P.vel.z = 0; Cine.begin(k, false, 2); Sound.gong(); this.spawnT = 6; } else { HUD.say(`WAVE ${n}`, n === 1 ? 'Hold the field' : n % 10 === 9 ? 'Someone is watching' : '', '#ffe9c0', 1.5); Sound.danger(); }
   },
   update(dt) {
     const P = G.player; this.pop = Math.max(0, this.pop - dt * 3); this.shown += (this.score - this.shown) * Math.min(1, dt * 9); for (const q of this.tally) q.t -= dt; this.tally = this.tally.filter((q) => q.t > 0); if (P.dead) return; if (P.hp < this.lastHp) { this.flow = 0; this.hurt = true; } this.lastHp = P.hp; const live = G.foes.filter((f) => !f.dead);
     if (this.st === 'calm') { if ((this.t -= dt) <= 0) { if (this.owed) { this.owed = false; this.offer(); } else this.next(); } return; } if (G.bossIntro > 0) return;
     const n = this.wave, cap = Math.min(6, 3 + Math.floor(n / 4)) - (G.boss && !G.boss.dead ? 2 : 0); if (this.queue.length && live.length < cap && (this.spawnT -= dt) <= 0) { this.spawnT = 0.55; const k = this.queue.shift(), s = this.spot(); G.smokeIn(k, s.x, s.z, this.opts(k, n)); }
     for (const f of live) { f.aware = true; // nobody may sulk out of reach
-      if (!f.boss && !f.held && f.body.grounded && f.kind !== 'archer' && f.pos.distanceTo(P.pos) > 13) { f.lost = (f.lost || 0) + dt; if (f.lost > 7) { f.lost = 0; const s = this.spot(); FX.smoke(a_.copy(f.pos).setY(f.pos.y + 0.8), 12, '#4a4a56', 1.2, 0.6, 0.6); f.pos.set(s.x, G.world.groundAt(s.x, s.z), s.z); FX.smoke(a_.copy(f.pos).setY(f.pos.y + 0.8), 12, '#4a4a56', 1.2, 0.6, 0.6); Sound.at(f.pos, 'poof'); } } else f.lost = 0; }
+      const d = f.pos.distanceTo(P.pos), m = f.mark || (f.mark = { x: f.pos.x, z: f.pos.z, t: 0 }); if ((m.t += dt) > 1) { f.still = Math.hypot(f.pos.x - m.x, f.pos.z - m.z) < 0.7; m.x = f.pos.x; m.z = f.pos.z; m.t = 0; }
+      const shut = d > 5 && (f.walled || f.cut || (d > 7 && f.still && f.kind !== 'archer' && G.world.def.duel)); // behind a wall, over a chasm, or run into something
+      if (!f.boss && !f.held && f.body.grounded && (shut || d > (f.kind === 'archer' ? 26 : 13))) { f.lost = (f.lost || 0) + dt; if (f.lost > (shut ? 5 : 7)) { f.lost = 0; const s = this.spot(); if (!s.go) continue; f.walled = f.cut = false; FX.smoke(a_.copy(f.pos).setY(f.pos.y + 0.8), 12, '#4a4a56', 1.2, 0.6, 0.6); f.pos.set(s.x, G.world.groundAt(s.x, s.z), s.z); FX.smoke(a_.copy(f.pos).setY(f.pos.y + 0.8), 12, '#4a4a56', 1.2, 0.6, 0.6); Sound.at(f.pos, 'poof'); } } else f.lost = Math.max(0, (f.lost || 0) - dt); }
     if (!this.queue.length && !live.length) this.cleared();
   },
   cleared() {

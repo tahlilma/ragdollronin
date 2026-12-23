@@ -52,7 +52,7 @@ void flesh(vec3 p, vec2 c, float ty, float k, vec4 nz, vec4 n2) {
   float skin = smoothstep(0.93, 0.965, qe); fC = mix(fC, vec3(0.36, 0.13, 0.08), skin); // the edge of the skin
   float bf = smoothstep(0.36, 0.56, nz.g * 0.6 + n2.g * 0.4), sm = smoothstep(0.35, 0.7, nz.b * 0.7 + n2.b * 0.3); fC = mix(fC * vec3(0.86, 0.62, 0.6), vec3(0.15, 0.001, 0.003), clamp(bf * 0.72 + sm * 0.3, 0.0, 0.86)); fR = mix(fR, 0.08, bf); fH = mix(fH, 0.75, bf * 0.5); // and blood over all of it
 }`;
-const CAPS = 120, NAMES = ['aL0', 'aLu', 'aLv', 'aC1', 'aC2'];
+const CAPS = 320, NAMES = ['aL0', 'aLu', 'aLv', 'aC1', 'aC2'];
 export const Meat = {
   init(scene) {
     const g = new THREE.PlaneGeometry(1, 1); this.A = {}; for (const n of NAMES) { const a = this.A[n] = new THREE.InstancedBufferAttribute(new Float32Array(CAPS * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); }
@@ -106,7 +106,7 @@ class Rope {
 }
 let rm = null; const ropeM = () => rm || (rm = uber({ detail: 11, bump: 0.0022, tone: 0.95, rim: 0.5, env: 0.8 }));
 export const Guts = {
-  init(scene) { this.l = Array.from({ length: 6 }, () => new Rope(scene)); },
+  init(scene) { this.l = Array.from({ length: 12 }, () => new Rope(scene)); },
   spill(a, b, v, len = 1.1, r = 0.02) { let o = this.l.find((q) => !q.on); if (!o) { o = this.l.reduce((x, y) => (y.age > x.age ? y : x)); o.stop(); } o.start(a, b, v, len, r); return o; },
   update(dt, world) { for (const r of this.l) r.step(dt, world); },
   clear() { for (const r of this.l) r.stop(); },

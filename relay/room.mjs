@@ -2,12 +2,15 @@
 // A connection only needs { send(string), close() }.
 export const MAX_PLAYERS = 8;
 export const KILLS_TO_WIN = 10;
+export const VOTE_TIME = 12000; // ms to choose the next map
+const HURRY = 3000;         // ms left once everyone has chosen
+const OLD_MAPS = 5;         // how many maps a player has whose game is too old to say
 const COLORS = ['#e5323d', '#3d8bff', '#3ddc84', '#ffb02e', '#c44dff', '#ff6ac1', '#2ee6d6', '#f2f2f2'];
 const MAX_SIZE = 16 * 1024; // the longest honest message is a WebRTC introduction, a few KB
 const SILENT = 20000;       // ms without a word (clients ping every second) before a connection is given up
 const GRACE = 6000;         // ms a dropped player's place is kept for them
 // messages a second each player may send, and how many may come at once
-const RATES = { all: [130, 260], hit: [14, 20], kick: [6, 10], parry: [10, 14], ouch: [8, 12], say: [1.4, 3], died: [0.7, 3], sig: [25, 160] };
+const RATES = { all: [130, 260], hit: [14, 20], kick: [6, 10], parry: [10, 14], ouch: [8, 12], say: [1.4, 3], vote: [3, 6], died: [0.7, 3], sig: [25, 160] };
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 const within = (v, a, b) => Math.max(a, Math.min(b, num(v)));
@@ -16,8 +19,11 @@ export class DuelRoom {
   constructor(name = 'public', log = () => {}, now = Date.now) {
     this.name = name; this.log = log; this.now = now;
     this.players = new Map();
-    this.nextId = 1; this.mapIdx = Math.floor(Math.random() * 5); this.matchOver = false; this.swept = 0;
+    this.nextId = 1; this.mapIdx = 0; this.matchOver = false; this.swept = 0;
+    this.vote = null; this.winner = 0; this.timer = null; this.voteTime = VOTE_TIME;
   }
+  // only maps that everyone here has. The relay never needs to know their names, or be updated for new ones
+  get maps() { return Math.max(1, Math.min(...[...this.players.values()].map((p) => p.maps), 99)); }
   get size() { return this.players.size; }
   roster() { return [...this.players.values()].map(({ id, name, color, kills, deaths }) => ({ id, name, color, kills, deaths })); }
   sendTo(p, obj) { if (p.conn) try { p.conn.send(typeof obj === 'string' ? obj : JSON.stringify(obj)); } catch (e) { /* socket gone */ } }
@@ -26,7 +32,7 @@ export class DuelRoom {
     for (const p of this.players.values()) if (p.id !== exceptId) this.sendTo(p, s);
   }
 
-  connect(conn) { return { id: 0, conn, name: '', color: '', kills: 0, deaths: 0, key: '', gone: false, buckets: {}, heard: this.now(), leaving: null }; }
+  connect(conn) { return { id: 0, conn, name: '', color: '', kills: 0, deaths: 0, maps: OLD_MAPS, key: '', gone: false, buckets: {}, heard: this.now(), leaving: null }; }
 
   // a leaky bucket per kind of message: a flood is dropped, never passed on
   allowed(p, kind) {
@@ -71,12 +77,17 @@ export class DuelRoom {
       case 'ouch': this.broadcast({ t: 'ouch', id: p.id, by: m.by | 0, dmg: within(m.dmg | 0, 0, 9), x: num(m.x), y: num(m.y), e }, p.id); break;
       case 'parry': this.broadcast({ t: 'parry', from: p.id, to: m.to | 0, x: num(m.x), y: num(m.y), pf: m.pf ? 1 : 0, e }, p.id); break;
       case 'say': this.broadcast({ t: 'say', id: p.id, i: m.i | 0, e }, p.id); break;
+      case 'vote': { // the last word counts, until time is up
+        const v = this.vote; if (!v || !Number.isInteger(m.i) || m.i < 0 || m.i >= v.opts.length || v.by.get(p.id) === m.i) return;
+        v.by.set(p.id, m.i); this.counted(); break;
+      }
       case 'died': this.died(p, m); break;
       case 'bye': this.leave(p, true); break;
     }
   }
 
   hello(p, m) {
+    p.maps = Number.isInteger(m.maps) ? within(m.maps, 1, 99) : OLD_MAPS;
     const key = typeof m.key === 'string' && /^[a-f0-9]{16,64}$/.test(m.key) ? m.key : '';
     const old = key && [...this.players.values()].find((q) => q.key === key);
     if (old) { // the same player, back after a dropped connection: same id, same score, and nobody else need notice
@@ -91,11 +102,12 @@ export class DuelRoom {
     const used = new Set([...this.players.values()].map((q) => q.color));
     p.color = COLORS.find((c) => !used.has(c)) || COLORS[p.id % COLORS.length];
     this.players.set(p.id, p);
+    if (this.players.size === 1) this.mapIdx = Math.floor(Math.random() * this.maps); // first one here
     this.welcome(p);
     this.broadcast({ t: 'join', id: p.id, roster: this.roster() }, p.id);
     this.log(`[${this.name}] ${p.name} joined (${this.players.size} in the duel)`);
   }
-  welcome(p) { this.sendTo(p, { t: 'welcome', v: 4, sig: 1, id: p.id, color: p.color, map: this.mapIdx, roster: this.roster(), target: KILLS_TO_WIN, over: this.matchOver, room: this.name }); }
+  welcome(p) { this.sendTo(p, { t: 'welcome', v: 4, sig: 1, id: p.id, color: p.color, map: this.mapIdx, roster: this.roster(), target: KILLS_TO_WIN, over: this.matchOver, winner: this.winner, vote: this.ballot(), room: this.name }); }
 
   // the socket closed. Without a goodbye it may only be a hiccup, so the place is kept for a moment
   leave(p, now = false) {
@@ -105,6 +117,7 @@ export class DuelRoom {
     clearTimeout(p.leaving); p.gone = true;
     this.players.delete(p.id);
     this.broadcast({ t: 'leave', id: p.id, roster: this.roster() });
+    if (!this.players.size) { clearTimeout(this.timer); this.vote = null; this.matchOver = false; this.winner = 0; } else if (this.vote) { this.vote.by.delete(p.id); this.counted(); }
     this.log(`[${this.name}] ${p.name} left (${this.players.size} in the duel)`);
     if (!this.players.size && this.onEmpty) this.onEmpty();
   }
@@ -116,14 +129,35 @@ export class DuelRoom {
     if (killer && !this.matchOver) killer.kills++;
     this.broadcast({ t: 'kill', victim: p.id, killer: killer ? killer.id : 0, cause: String(m.cause || '').slice(0, 40), roster: this.roster() });
     if (killer && !this.matchOver && killer.kills >= KILLS_TO_WIN) {
-      this.matchOver = true;
-      this.broadcast({ t: 'over', winner: killer.id, roster: this.roster() });
+      this.matchOver = true; this.winner = killer.id; this.openVote();
+      this.broadcast({ t: 'over', winner: killer.id, roster: this.roster(), vote: this.ballot() });
       this.log(`[${this.name}] ${killer.name} wins the duel`);
-      setTimeout(() => this.newMatch(), 8000);
     }
   }
+
+  // three maps nobody just played, and staying on this one
+  openVote() {
+    const n = this.maps, here = this.mapIdx % n, l = [];
+    for (let i = 0; i < n; i++) if (i !== here) l.splice(Math.floor(Math.random() * (l.length + 1)), 0, i);
+    this.vote = { opts: [...l.slice(0, 3), here], by: new Map(), ends: 0 }; this.closeIn(this.voteTime);
+  }
+  closeIn(ms) { this.vote.ends = this.now() + ms; clearTimeout(this.timer); this.timer = setTimeout(() => this.newMatch(), ms); }
+  ballot() { const v = this.vote; return v ? { opts: v.opts, by: [...v.by], ms: Math.max(0, v.ends - this.now()) } : undefined; }
+  // tell everyone how it stands, and don't keep them waiting once all have chosen
+  counted() {
+    const v = this.vote, here = [...this.players.values()].filter((q) => q.conn);
+    if (here.length && here.every((q) => v.by.has(q.id)) && v.ends - this.now() > HURRY) this.closeIn(HURRY);
+    this.broadcast({ t: 'votes', vote: this.ballot() });
+  }
+  // most votes wins and a draw is decided by lot. If nobody cared, it is somewhere new
+  elected() {
+    const { opts, by } = this.vote, n = opts.map(() => 0); for (const i of by.values()) n[i]++;
+    const top = Math.max(...n), l = top ? opts.filter((_, i) => n[i] === top) : opts.length > 1 ? opts.slice(0, -1) : opts;
+    return l[Math.floor(Math.random() * l.length)] % this.maps;
+  }
   newMatch() {
-    this.matchOver = false; this.mapIdx++;
+    if (!this.vote || !this.players.size) return;
+    clearTimeout(this.timer); this.mapIdx = this.elected(); this.vote = null; this.matchOver = false; this.winner = 0;
     for (const q of this.players.values()) { q.kills = 0; q.deaths = 0; }
     this.broadcast({ t: 'match', map: this.mapIdx, roster: this.roster() });
   }

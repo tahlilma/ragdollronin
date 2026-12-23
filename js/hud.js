@@ -60,7 +60,7 @@ export const HUD = {
   // someone you cannot see is about to strike
   threats(P) {
     const one = (pos, red, k) => { const a = angDiff(P.yaw, yawOf(pos.x - P.pos.x, pos.z - P.pos.z)); if (Math.abs(a) < 0.72) return; const t = -PI / 2 - a, r = 0.27 * H; c.save(); c.translate(W / 2 + Math.cos(t) * r, H / 2 + Math.sin(t) * r); c.rotate(t + PI / 2); c.globalAlpha = k; const q = barb(!!red), s = q.width * (0.75 + 0.25 * k); c.drawImage(q, -s / 2, -s / 2, s, s); c.restore(); };
-    for (const f of G.foes) if (!f.dead && f.state === 'wind' && f.pos.distanceTo(P.pos) < 24) one(f.pos, f.atk && f.atk.unblock, clamp(0.35 + (f.tellK > 0 ? 0.65 : 0), 0, 1)); for (const s of G.shots) if (s.team === 0 && s.vel && s.pos.distanceTo(P.eye) < 11 && !s.hold) one(s.pos, s.c && s.c.unblock, 0.55);
+    for (const f of G.foes) if (!f.dead && f.state === 'wind' && f.pos.distanceTo(P.pos) < 28) one(f.pos, f.atk && f.atk.unblock, clamp(0.35 + (f.tellK > 0 ? 0.65 : 0), 0, 1)); for (const s of G.shots) if (s.team === 0 && s.vel && s.pos.distanceTo(P.eye) < 11 && !s.hold) one(s.pos, s.c && s.c.unblock, 0.85);
   },
   hurt(P, dt) { for (const h of P.hurtDir) { h.t += dt; const u = h.t / 1.1; if (u > 1) continue; const t = -PI / 2 - h.a, r = H * (0.3 + u * 0.03); c.globalAlpha = (1 - u) ** 1.4; c.lineCap = 'round'; c.strokeStyle = '#ff2b22'; c.lineWidth = 9 * S * (1 - u * 0.6); c.beginPath(); c.arc(W / 2, H / 2, r, t - 0.34, t + 0.34); c.stroke(); c.lineCap = 'butt'; } c.globalAlpha = 1; P.hurtDir = P.hurtDir.filter((h) => h.t < 1.1); },
   cross(P) {

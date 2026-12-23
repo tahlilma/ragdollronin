@@ -13,7 +13,7 @@ const STEP_H = 0.5;
 
 // ---------- level script: walk a cursor forward, dropping path, foes and scenery ----------
 export class Builder {
-  constructor(theme) { this.t = theme; this.s = []; this.x = 0; this.z = 0; this.h = 0; this.y = 0; this.w = 4.5; this.L = 1; this.R = 1; this.seg = 0; this.foes = []; this.items = []; this.circles = []; this.ambushes = []; this.arena = null; this.goal = null; this.signs = []; this.shrines = []; this.spawnPts = []; this.hazards = []; this.rooms = []; this.rigs = []; this.zones = []; this.cv = 0; this.frame = null; this.inside = null; this.br = 0; this.push(0); }
+  constructor(theme) { this.t = theme; this.s = []; this.x = 0; this.z = 0; this.h = 0; this.y = 0; this.w = 4.5; this.L = 1; this.R = 1; this.seg = 0; this.foes = []; this.items = []; this.circles = []; this.ambushes = []; this.arena = null; this.goal = null; this.signs = []; this.shrines = []; this.spawnPts = []; this.hazards = []; this.rooms = []; this.rigs = []; this.zones = []; this.groves = []; this.cv = 0; this.frame = null; this.inside = null; this.br = 0; this.push(0); }
   push(gap, kind) { const p = { x: this.x, z: this.z, y: this.y, w: this.w, L: this.L, R: this.R, gap, h: this.h, kind }; if (this.cv) p.cv = this.cv; if (this.br) p.br = this.br; if (this.cutNext) { p.cut = true; this.cutNext = false; } this.s.push(p); return p; }
   // len metres of path; turn in degrees over that length; rise in metres; sides: 1 hill .. -1 drop
   go(len, o = {}) {
@@ -49,6 +49,16 @@ export class Builder {
   ambush(r, waves, o) { const c = this.circle(r, o); this.ambushes.push({ ...c, waves, state: 0, wave: -1, wait: 0, foes: [] }); return this; }
   boss(type, r = 17, o = {}) { this.go(5, { w: 4 }); const c = this.circle(r, o); this.arena = { ...c, boss: type, started: false, o }; return this; }
   gate(a) { const p = this.at(a, 0); this.goal = { x: p.x, z: p.z }; this.items.push({ k: 'gate', x: p.x, z: p.z, h: p.h, y: null }); return this; }
+  // ---------- duel grounds ----------
+  spawns(l) { for (const [a, q] of l) { const p = this.at(a, q); this.spawnPts.push({ x: p.x, z: p.z }); } return this; } // places to appear
+  centre(c) { this.circles.unshift(this.circles.splice(this.circles.indexOf(c), 1)[0]); return this; } // the clearing everyone faces when they appear
+  stones(l) { for (const [a, q, r, dy = 0] of l) this.item('pillar', a, q, { y: this.y + dy, r }); return this; } // rocks to jump across a chasm on
+  indoors(r) { const F = this.inside; this.circles.unshift({ x: F.x, z: F.z, y: F.y, r, side: F.side, h: F.h, i: this.s.length - 1, room: F }); return this; }
+  hall(W, L, o) { return this.room(W, L, { exit: 'none', noEntry: true, ...o }).indoors(Math.min(W, L) / 2 - 1); } // a fight with no way out
+  guardhouse(W, L, o) { return this.room(W, L, o).indoors(3); }
+  // n clumps of k trees each, rad from the middle of the latest clearing
+  grove(kind, n, rad, k, o = {}) { const c = this.circles[this.circles.length - 1], R = mulberry32(n * 31 + k); for (let i = 0; i < n; i++) { const a = (i / n) * TAU + (o.a || 0), x = c.x + Math.sin(a) * rad, z = c.z + Math.cos(a) * rad; for (let j = 0; j < k; j++) { const b = (j / k) * TAU + R(), d = 0.35 + R() * 0.95; this.groves.push({ kind, x: x + Math.sin(b) * d, z: z + Math.cos(b) * d, s: 0.8 + R() * 0.5 }); } } return this; }
+  rink(a, l, r) { const p = this.at(a, l); this.zones.push({ k: 'slick', x: p.x, z: p.z, y: p.y, r }); return this; } // a round of ice you can see
   // n things in a ring around the latest clearing, facing its centre
   ring(k, n, rad, o = {}, f) { const c = this.circles[this.circles.length - 1]; for (let i = 0; i < n; i++) { const a = (i / n) * TAU + (o.a || 0) + c.h, x = c.x + Math.sin(a) * rad, z = c.z + Math.cos(a) * rad; if (rad > c.r - 4 && k !== 'spikes' && (c.path || (c.path = [c.h, c.h + Math.PI])).some((q) => Math.abs(Math.sin((a - q) / 2)) < 3.4 / rad / 2)) continue; this.items.push({ k, x, z, h: yawOf(c.x - x, c.z - z), y: null, ...o, ...(f ? f(i) : null) }); } return this; }
   spikeRing(n, rad) { const c = this.circles[this.circles.length - 1]; for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * TAU + c.h, x = c.x + Math.sin(a) * rad, z = c.z + Math.cos(a) * rad, h = yawOf(c.x - x, c.z - z), w = 5.4, d = 1.5; if (Math.abs(Math.sin((a - c.h) / 2)) < 0.16) continue; this.items.push({ k: 'spikes', x, z, h, y: null, w, d }); this.hazards.push({ x, z, h, w: w / 2, d: d / 2 }); } return this; }
@@ -151,12 +161,13 @@ export class World {
   idx(x, z) { return clamp(Math.round(z - this.oz), 0, this.nz - 1) * this.nx + clamp(Math.round(x - this.ox), 0, this.nx - 1); }
   ceil(x, z) { return this.C[this.idx(x, z)]; }
   roomAt(x, z) { const i = this.I[this.idx(x, z)]; return i > 0 ? this.rooms[i - 1] : i < 0 ? CAVE : null; } // the room (or CAVE) over this spot, if any
-  zoneAt(p) { for (const o of this.zones) { const dx = p.x - o.x, dz = p.z - o.z; if (Math.abs(dx * o.c - dz * o.s) < o.hx && Math.abs(dx * o.s + dz * o.c) < o.hz && Math.abs(p.y - o.y) < 1.6) return o.k; } return ''; }
+  zoneAt(p) { for (const o of this.zones) { const dx = p.x - o.x, dz = p.z - o.z; if (o.r) { if (dx * dx + dz * dz < o.r * o.r && Math.abs(p.y - o.y) < 1.6) return o.k; continue; } if (Math.abs(dx * o.c - dz * o.s) < o.hx && Math.abs(dx * o.s + dz * o.c) < o.hz && Math.abs(p.y - o.y) < 1.6) return o.k; } return ''; }
   lavaY(p) { let y = this.t.lava === undefined ? -1e9 : this.t.lava; for (const o of this.lavaAt) { const dx = p.x - o.x, dz = p.z - o.z; if (Math.abs(dx * o.c - dz * o.s) < o.hx && Math.abs(dx * o.s + dz * o.c) < o.hz) y = Math.max(y, o.y); } return y; }
   underfoot(p) { const r = this.roomAt(p.x, p.z); if (r && r !== CAVE) return KIT[r.kit].step; return this.t.snow && !r ? 2 : this.t.pave ? 1 : 0; } // 0 dirt, 1 stone, 2 snow, 3 boards, 4 straw
   cell(x, z) { const fx = clamp(x - this.ox, 0, this.nx - 1.001), fz = clamp(z - this.oz, 0, this.nz - 1.001), i = fx | 0, j = fz | 0; return [j * this.nx + i, fx - i, fz - j]; }
   sample(A, x, z) { const [q, u, v] = this.cell(x, z), n = this.nx, a = A[q], b = A[q + 1], c = A[q + n], d = A[q + n + 1]; return u + v < 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v); } // same triangles the mesh draws
   height(x, z) { return this.sample(this.H, x, z); }
+  level(x, z) { const h = this.height(x, z), b = this.def.duel ? this.baseY(x, z) : h; return h < b - 5 ? b : h; } // what a boss takes for the ground: a floor over a pit, not the bottom of it
   baseY(x, z) { return this.sample(this.B, x, z); }
   edge(x, z) { return this.sample(this.D, x, z); }
   normalAt(x, z, out) { const e = 0.45; return out.set(this.height(x - e, z) - this.height(x + e, z), 2 * e, this.height(x, z - e) - this.height(x, z + e)).normalize(); }
@@ -222,10 +233,19 @@ export class World {
   // a free spot indoors, away from p
   spot(R, p, far = 4) { let best = null, bs = -1; for (let i = 0; i < 26; i++) { const l = (Math.random() * 2 - 1) * (R.hx - 1.1), a = 1.2 + Math.random() * (R.hz * 2 - 2.4), d = a - R.hz, x = R.x - Math.sin(R.h) * d + Math.cos(R.h) * l, z = R.z - Math.cos(R.h) * d - Math.sin(R.h) * l, y = yAt(R, a), g = this.groundAt(x, z, y + 0.6); if (Math.abs(g - y) > 0.2 || this.near(x, z).some((o) => !o.off && o.y1 > y + 0.3 && o.y0 < y + 1.6 && (o.r ? Math.hypot(x - o.x, z - o.z) < o.r + 0.5 : Math.abs((x - o.x) * o.c - (z - o.z) * o.s) < o.hx + 0.5 && Math.abs((x - o.x) * o.s + (z - o.z) * o.c) < o.hz + 0.5))) continue; const q = Math.hypot(x - p.x, z - p.z), s = q < far ? q * 0.2 : 10 + Math.random() * 6 - q * 0.2; if (s > bs) { bs = s; best = { x, z, y }; } } return best || { x: R.x, z: R.z, y: R.y }; }
   // is there solid ground just ahead in this direction?
+  // is there a floor here at all? And one to walk on all the way from a to b? And room to stand, away from walls and spikes?
+  floor(x, z) { const b = this.baseY(x, z); return this.groundAt(x, z, b + 0.75) > b - 1.4; }
+  walkable(a, b) { const dx = b.x - a.x, dz = b.z - a.z, n = Math.ceil(Math.hypot(dx, dz) / 0.7); for (let i = 1; i < n; i++) if (!this.floor(a.x + (dx * i) / n, a.z + (dz * i) / n)) return false; return true; }
+  roomy(x, z, r = 0.6) {
+    if (this.edge(x, z) > -1.4 || !this.floor(x, z)) return false; const y = this.groundAt(x, z, this.baseY(x, z) + 0.75);
+    for (const o of this.near(x, z)) { if (o.off || o.y1 <= y + 0.4 || o.y0 >= y + 1.8) continue; const dx = x - o.x, dz = z - o.z; if (o.r ? Math.hypot(dx, dz) < o.r + r : Math.abs(dx * o.c - dz * o.s) < o.hx + r && Math.abs(dx * o.s + dz * o.c) < o.hz + r) return false; }
+    return !this.hazards.some((h) => { const dx = x - h.x, dz = z - h.z, c = Math.cos(h.h), s = Math.sin(h.h); return Math.abs(dx * c - dz * s) < h.w + r && Math.abs(dx * s + dz * c) < h.d + r; });
+  }
+  grounds() { const m = Math.max(...this.circles.map((c) => c.r)); return this.circles.filter((c) => c.r === m); } // the widest clearings
   safe(x, z, y) { return this.groundAt(x, z, y + 1) > y - 1.5; }
-  // everything a blade or a boot could reach that answers back. Returns the first one that did
+  // everything a blade or a boot could reach that answers back (a raised gate does not: it hangs where the paper door in front of it is). Returns the first one that did
   strike(P, reach, kind, arc = 0.6) {
-    let best = null, bd = 1e9; for (const r of this.rigs) { if (!r.hit || r.dead || (r.x - P.pos.x) ** 2 + (r.z - P.pos.z) ** 2 > 49) continue; r.close(P.eye, _d); _d.sub(P.eye); const d = _d.length(); if (d > reach || d > bd) continue; const f = Math.hypot(_d.x, _d.z) || 1; if (d > 0.5 && (_d.x * P.fwd.x + _d.z * P.fwd.z) / f < arc) continue; r.close(P.eye, _e); const h = this.hitSeg(P.eye, _e, true); if (h && h.t < 0.9) continue; bd = d; best = r; } if (!best) return null; best.close(P.eye, _e); return best.hit(kind, P.fwd.clone(), _e.clone()) ? best : null;
+    let best = null, bd = 1e9; for (const r of this.rigs) { if (!r.hit || r.dead || (r.k === 'door' && r.u > 0.5) || (r.x - P.pos.x) ** 2 + (r.z - P.pos.z) ** 2 > 49) continue; r.close(P.eye, _d); _d.sub(P.eye); const d = _d.length(); if (d > reach || d > bd) continue; const f = Math.hypot(_d.x, _d.z) || 1; if (d > 0.5 && (_d.x * P.fwd.x + _d.z * P.fwd.z) / f < arc) continue; r.close(P.eye, _e); const h = this.hitSeg(P.eye, _e, true); if (h && h.t < 0.9) continue; bd = d; best = r; } if (!best) return null; best.close(P.eye, _e); return best.hit(kind, P.fwd.clone(), _e.clone()) ? best : null;
   }
   // paper between two points gives way
   slit(a, b) { const d = b.clone().sub(a), l = d.length() || 1; d.divideScalar(l); let n = 0; for (const r of this.rigs) if (r.k === 'screen' && !r.dead) { const [a0, l0] = r.local(a), [a1, l1] = r.local(b); if (a0 * a1 > 0 || Math.abs(a.y - r.y) > 3) continue; const u = a0 / (a0 - a1 || 1), x = lerp(l0, l1, u); if (Math.abs(x) < r.w / 2) { r.burst(d.clone(), a.clone().lerp(b, u)); n++; } } return n; }
@@ -283,6 +303,7 @@ export class World {
     const t = this.t, sc = this.sc, R = mulberry32(77), P = this.all, N = new V3(), leaf = {}, m = this.mat('prop');
     const bark = this.mat('bark', () => uber({ detail: 1.6, bump: 0.03, tone: 0.8, rim: 0.12, snow: t.snow ? 0.8 : 0 }));
     const tree = (kind, x, z, s) => { const v = Math.floor(R() * 3), T = this.geo('tree' + kind + v, () => { const q = treeGeo(kind, v + 1); q.dispose = () => { q.wood.dispose(); if (q.leaves) q.leaves.dispose(); }; return q; }), y = this.height(x, z) - 0.15, ry = R() * TAU; sc.add('w' + kind + v, T.wood, kind === 'bamboo' ? this.mat('culm', () => { const c = uber({ detail: 2, bump: 0.002, tone: 0.5, rim: 0.3 }); c.u.uTint.value.set(t.culm || '#5d7d3a'); return c; }) : bark, x, y, z, ry, s); if (T.leaves) { const lk = kind + Math.floor(R() * 2); sc.add('l' + lk + v, T.leaves, this.mat('leaf' + lk, () => foliageMaterial(kind, t.leaf[lk.endsWith('0') ? 0 : 1], { snow: t.snow && kind === 'pine' ? 1 : 0, thru: t.thru })), x, y, z, ry, s); } leaf[kind] = 1; if (this.edge(x, z) < 6) this.cyl(x, z, (kind === 'bamboo' ? 0.1 : 0.32) * s, y - 1, y + 5); };
+    for (const q of this.b.groves) tree(q.kind, q.x, q.z, q.s); for (const o of this.zones) if (o.r) this.ice(o);
     // everything grows along the road: sample positions beside the path
     for (let i = 0; i < P.length; i++) {
       const p = P[i], cs = Math.cos(p.h), sn = Math.sin(p.h); if (p.rm !== undefined || (p.cv && !t.caveGrow)) continue;
@@ -299,6 +320,10 @@ export class World {
     for (let i = 1; i < P.length; i++) if (P[i].kind === 'steps' && !P[i].cut) for (const k of [0.25, 0.75]) { const a = P[i - 1], b = P[i]; sc.add('step', st, m, lerp(a.x, b.x, k), lerp(a.y, b.y, k) + 0.1, lerp(a.z, b.z, k), b.h, 1, { sx: Math.min(b.w * 1.25, 5.2) }); }
     sc.build(this.group);
   }
+  ice(o) { // follows the ground a finger's breadth above it
+    const n = 26, g = this.own1(new THREE.RingGeometry(0.01, o.r, 72, n).rotateX(-Math.PI / 2)), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), d = Math.hypot(x, z), w = d > o.r - 0.6 ? 1 + (vnoise(x * 0.9 + 7, z * 0.9) - 0.5) * 0.14 : 1; p.setXYZ(i, x * w, this.height(o.x + x * w, o.z + z * w) - o.y + (d > o.r - 0.1 ? -0.03 : 0.035), z * w); } g.computeVertexNormals();
+    const b = new GB(); b.mat('#5f8fb0', 0.06, 0.1).add(g, 0, 0, 0); const m = new THREE.Mesh(this.own1(b.build()), this.mat('rink', () => uber({ detail: 0.5, bump: 0.002, tone: 0.55, rim: 0.5, env: 1.6 }))); m.position.set(o.x, o.y, o.z); m.receiveShadow = true; this.group.add(m);
+  }
   grass() {
     const t = this.t; this.grassG = new THREE.Group(); this.group.add(this.grassG); if (!t.grass) return;
     const g = this.geo('grass', () => grassGeo(t.grass.kind)), mat = this.mat('grass', () => grassMaterial(new THREE.Color(t.grass.root).lerp(new THREE.Color(t.ground), 0.6), t.grass.tip)), R = mulberry32(5), S = 13, cells = new Map(), N = new V3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
@@ -306,7 +331,7 @@ export class World {
     for (let i = 0; i < n; i++) {
       const x = this.ox + 1 + R() * (this.nx - 3), z = this.oz + 1 + R() * (this.nz - 3), d = this.edge(x, z); if (d > 26 || d < -9) continue;
       if (R() > smooth(-3.6, 0.2, d + (vnoise(x * 0.4, z * 0.4) - 0.5) * 5) || R() < smooth(8, 26, d)) continue; this.normalAt(x, z, N); if (N.y < 0.74) continue; const y = this.height(x, z); if (y < this.baseY(x, z) - 6 || (t.water !== undefined && y < t.water)) continue;
-      if (this.I[this.idx(x, z)] || (this.near(x, z).length && this.groundAt(x, z) > y + 0.05)) continue;
+      if (this.I[this.idx(x, z)] || (this.near(x, z).length && this.groundAt(x, z) > y + 0.05) || this.zones.some((o) => o.r && Math.hypot(o.x - x, o.z - z) < o.r)) continue;
       const k = Math.floor(x / S) + ',' + Math.floor(z / S); if (!cells.has(k)) cells.set(k, []); const s = 0.7 + R() * 0.75; cells.get(k).push(M.clone().compose(new V3(x, y - 0.03, z), Q.setFromEuler(E.set(-N.z * -0.6, R() * TAU, -N.x * 0.6)).clone(), new V3(s, s * (0.8 + vnoise(x * 0.12, z * 0.12) * 0.7), s)));
     }
     for (const l of cells.values()) { const m = new THREE.InstancedMesh(g, mat, l.length); l.forEach((q, i) => m.setMatrixAt(i, q)); m.computeBoundingSphere(); m.receiveShadow = true; m.matrixAutoUpdate = false; this.grassG.add(m); }

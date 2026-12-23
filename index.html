@@ -121,8 +121,9 @@
         <li><b>Frenzy</b> is a gamble. Six seconds of +1 damage, and the first kill heals you. But every blow you take lands 1 harder, one hit ends it, and when it burns out you are left with no ki.</li>
         <li><b>Take an arm</b> and he can no longer guard, but he bleeds, and he attacks like a man with nothing to lose.</li>
         <li><b>Terror:</b> open someone up in front of his friends and one or two of them lose their nerve for a second. Heads can be kicked, too.</li>
-        <li><b>Arrows</b> can be cut down. Parry one perfectly and it goes back where it came from.</li>
-        <li>Dying anywhere restarts the whole chapter. Shrines heal you once.</li>
+        <li><b>Arrows</b> glint just before they reach you, and can be cut down. Parry one perfectly and it goes back where it came from.</li>
+        <li>Dying restarts the whole chapter. Shrines heal you once.</li>
+        <li><b>The shrine before a boss</b> lights up when nobody is left alive in the chapter. From then on you wake there, and can go straight to the boss whenever you like.</li>
       </ul>
       <h3 class="tips-h">The world is a weapon</h3>
       <ul class="tips">
@@ -203,9 +204,19 @@
       <h2 id="pauseTitle">PAUSED</h2>
       <button data-act="resume" id="btnResume">Resume</button>
       <button class="ghost" data-act="restart" id="btnRestart">Restart chapter</button>
+      <button class="ghost" data-act="toBoss" id="btnBoss">Straight to the boss</button>
+      <button class="ghost" data-act="field" id="btnGround">Change ground</button>
       <button class="ghost" data-act="settings">Settings</button>
       <button class="ghost" data-act="help">How to play</button>
       <button class="ghost" data-act="quit" id="btnQuit">Quit to title</button>
+    </div>
+  </section>
+
+  <section id="grounds" class="screen hidden">
+    <div class="panel wide">
+      <h2>CHOOSE YOUR GROUND</h2>
+      <div id="groundCards"></div>
+      <button class="ghost" data-act="back">Back</button>
     </div>
   </section>
 
@@ -218,13 +229,18 @@
     </div>
   </section>
 
+  <section id="vote" class="ballot hidden" aria-label="Next map">
+    <h3>Choose the next ground <span id="voteTime"></span></h3>
+    <div id="voteCards"></div>
+  </section>
+
   <section id="dead" class="screen hidden death" data-act="retry">
     <div class="kanji-death">死</div>
     <p id="deathCause" class="cause"></p>
     <p id="bossLeft" class="left"></p>
     <p id="taunt" class="taunt"></p>
     <p id="deathCount" class="count"></p>
-    <p class="hint">Click or press R to try again</p>
+    <p class="hint" id="deathHint">Click or press R to try again</p>
   </section>
 
   <section id="clear" class="screen hidden">
@@ -245,6 +261,7 @@
       <div class="rule"></div>
       <div id="storyText" class="story-text"></div>
       <button id="storyGo" data-act="storyGo">Take the road</button>
+      <button class="ghost small" data-act="storyRoad" id="storyRoad">Walk the whole road</button>
       <button class="ghost small" data-act="quit">Back</button>
     </div>
   </section>
