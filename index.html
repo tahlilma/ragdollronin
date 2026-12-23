@@ -17,6 +17,7 @@
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="modulepreload" href="vendor/three.module.min.js">
 <link rel="modulepreload" href="js/audio.js">
+<link rel="modulepreload" href="js/ballot.js">
 <link rel="modulepreload" href="js/bosses.js">
 <link rel="modulepreload" href="js/enemies.js">
 <link rel="modulepreload" href="js/field.js">
@@ -44,11 +45,11 @@
 <link rel="modulepreload" href="js/util.js">
 <link rel="modulepreload" href="js/world.js">
 </head>
-<body>
+<body class="booting">
 <canvas id="game"></canvas>
 <canvas id="hud"></canvas>
 <div id="curtain" class="on"><div class="loading"><div class="load">浪人</div><div class="track-bar"><i id="bar"></i></div><p id="tip"></p></div></div>
-<noscript><p class="plain">Ragdoll Ronin runs on JavaScript. Turn it on for this page and reload.</p></noscript>
+<noscript><style>.loading { display: none; }</style><p class="plain">Ragdoll Ronin runs on JavaScript. Turn it on for this page and reload.</p></noscript>
 
 <div id="ui">
   <section id="title" class="screen">
@@ -70,6 +71,7 @@
           <button data-act="body" data-body="f" aria-label="Play as the woman"><img src="img/ronin-f.jpg" width="104" height="120" alt=""></button>
           <p>Your samurai<small>in the story, on the field and in duels</small></p>
         </div>
+        <p class="gore-note">Extremely bloody. You can turn that off in Settings.</p>
       </div>
       <div class="cols">
         <div id="stages" class="stages"></div>

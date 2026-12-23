@@ -92,7 +92,7 @@ Both have free plans.
 
 Pick your samurai, a man or a woman, on the title screen: it changes the look and the voice, nothing else. Falling off the edge is no way to heal in a duel. If someone wounded you in this life, the kill is theirs; if nobody did, you come back with the wounds and the cracked blade you fell with.
 
-Send friends the Vercel link. Leave the room box empty to fight in the public duel, or type the same room code to fight privately.
+Send friends the Vercel link. Leave the room box empty to fight in the public duel (when its eight places are taken, the next public room opens by itself), or type the same room code to fight privately.
 
 **Eleven maps, and you vote.** When someone reaches ten kills, everybody gets twelve seconds to choose the next ground: three maps drawn at random, or staying where you are. Press 1–4, or click with the duel menu open. You can change your mind until time is up, a draw is decided by lot, and once everyone has voted the next round starts in three seconds.
 

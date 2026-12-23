@@ -76,21 +76,21 @@ function heightTex(n, strength, heightFn, varFn) {
   const at = (x, y) => h[((y + n) % n) * n + ((x + n) % n)];
   return dataTex(n, (x, y) => {
     const dx = (at(x + 1, y) - at(x - 1, y)) * strength, dy = (at(x, y + 1) - at(x, y - 1)) * strength;
-    const l = Math.hypot(dx, dy, 1);
+    const l = Math.sqrt(dx * dx + dy * dy + 1);
     return [0.5 - (dx / l) * 0.5, 0.5 - (dy / l) * 0.5, at(x, y), varFn ? varFn(x / n, y / n) : 0.5];
   });
 }
 // tiling cell noise: returns [distance to nearest, distance to the cell border, cell id]
 function cells(u, v, per, jitter = 0.85) {
   const x = u * per, y = v * per, xi = Math.floor(x), yi = Math.floor(y);
-  let d1 = 9, d2 = 9, id = 0;
+  let d1 = 81, d2 = 81, id = 0;
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
     const cx = xi + i, cy = yi + j, wx = ((cx % per) + per) % per, wy = ((cy % per) + per) % per;
     const px = cx + 0.5 + (hash2(wx, wy) - 0.5) * jitter, py = cy + 0.5 + (hash2(wx + 57, wy + 113) - 0.5) * jitter;
-    const d = Math.hypot(px - x, py - y);
+    const d = (px - x) * (px - x) + (py - y) * (py - y);
     if (d < d1) { d2 = d1; d1 = d; id = hash2(wx + 11, wy + 7); } else if (d < d2) d2 = d;
   }
-  return [d1, d2 - d1, id];
+  d1 = Math.sqrt(d1); return [d1, Math.sqrt(d2) - d1, id];
 }
 export const Tex = {};
 export function buildTextures() {
@@ -517,7 +517,7 @@ export const Gfx = {
   init(canvas) {
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false });
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NoToneMapping; r.info.autoReset = false;
-    buildTextures(); this.openSky();
+    this.openSky();
     this.scene = new THREE.Scene(); this.scene.fog = new THREE.FogExp2(0x000000, 0.01);
     this.camera = new THREE.PerspectiveCamera(75, 1, 0.06, 900);
     this.scene.add(this.camera);
@@ -531,6 +531,8 @@ export const Gfx = {
     this.lamps = []; for (let i = 0; i < 4; i++) { const l = new THREE.PointLight(0xffaa66, 0, 15, 1.6); this.lamps.push(l); this.scene.add(l); }
     this.sparkLight = new THREE.PointLight(0xffe0a0, 0, 14, 1.5); this.scene.add(this.sparkLight);
     this.buildPasses();
+    for (const p of Object.values(this)) if (p instanceof Pass) r.compile(p.scene, Pass.cam); // the driver builds these on its own threads while the textures are drawn
+    buildTextures();
     this.applyQuality();
     let late = 0; addEventListener('resize', () => { clearTimeout(late); late = setTimeout(() => this.resize(), 80); }); // not once per pixel while a window is dragged
   },

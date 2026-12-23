@@ -44,8 +44,9 @@ export function vnoise(x, y, per = 0) {
   const xi = Math.floor(x), yi = Math.floor(y);
   let u = x - xi, v = y - yi;
   u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
-  const w = per ? (n) => ((n % per) + per) % per : (n) => n;
-  const a = hash2(w(xi), w(yi)), b = hash2(w(xi + 1), w(yi)), c = hash2(w(xi), w(yi + 1)), d = hash2(w(xi + 1), w(yi + 1));
+  let x0 = xi, x1 = xi + 1, y0 = yi, y1 = yi + 1;
+  if (per) { x0 = ((x0 % per) + per) % per; x1 = ((x1 % per) + per) % per; y0 = ((y0 % per) + per) % per; y1 = ((y1 % per) + per) % per; }
+  const a = hash2(x0, y0), b = hash2(x1, y0), c = hash2(x0, y1), d = hash2(x1, y1);
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
 export function fbm(x, y, oct = 4, per = 0) {

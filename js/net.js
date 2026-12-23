@@ -81,6 +81,7 @@ export class Remote {
   takeKick(d) { if (this.dead || this.away || this.fl & F.inv) return; Net.tell({ t: 'kick', to: this.id, kx: Math.round((yawOf(d.x, d.z) / PI) * 800), ky: -360 }); }
 }
 
+const PUBLIC = /^public(?:-(\d+))?$/; // no code given: strangers. When one of these rooms is full, the next is opened
 const RETRY = [250, 900, 2000, 3500]; // after the relay drops out of a duel
 export const Net = {
   link: null, id: 0, connected: false, remotes: new Map(), roster: new Map(), map: 0, target: 10, over: null, feed: [], sendT: 0, name: '', color: '', room: 'public', last: null, onWelcome: null, onFail: null, due: [], tries: 0, again: 0, key: '',
@@ -94,7 +95,7 @@ export const Net = {
     this.disconnect(); Object.assign(this, { name, room: room || 'public', onWelcome, onFail, tries: 0, key: Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('') }); this.dial();
   },
   // a direct line gives your IP address to the other player, so by default only rooms you share a code for get one
-  wantsDirect() { return Settings.direct === 'always' || (Settings.direct === 'friends' && this.room !== 'public'); },
+  wantsDirect() { return Settings.direct === 'always' || (Settings.direct === 'friends' && !PUBLIC.test(this.room)); },
   dial() {
     const L = this.link = new Link({
       url: `${this.relayBase()}/ws?room=${encodeURIComponent(this.code(this.room))}`, direct: this.wantsDirect(), hello: () => ({ name: this.name, key: this.key, maps: PVP_MAPS.length }),
@@ -127,7 +128,7 @@ export const Net = {
   say(text, col) { this.feed.push({ text, col, t: 6 }); if (this.feed.length > 5) this.feed.shift(); },
   onMsg(m, direct) {
     void direct; switch (m.t) {
-      case 'full': { const f = this.onFail; this.disconnect(); if (f) f('That duel room is full (8 samurai at most). Try another room code.'); break; }
+      case 'full': { const n = PUBLIC.exec(this.room), k = n ? +n[1] || 1 : 99; if (k < 25) { const l = this.link; this.link = null; if (l) l.close(); this.room = `public-${k + 1}`; this.dial(); break; } if (this.tries) { this.disconnect(); G.onNetLost(); break; } /* the place was given away while the line was down */ const f = this.onFail; this.disconnect(); if (f) f('That duel room is full (8 samurai at most). Try another room code.'); break; }
       case 'join': this.setRoster(m.roster); this.say(`${this.nameOf(m.id)} entered the duel`, '#9fe8ff'); Sound.shing(); break;
       case 'leave': this.say(`${this.nameOf(m.id)} left`, '#aaaaaa'); this.drop(m.id); this.setRoster(m.roster); break;
       case 'hit': case 'kick': { // land it when the swing is seen to land
